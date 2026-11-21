@@ -312,14 +312,23 @@ function getSelectedStreamData(info) {
     }
     const audioOnlyFormats = availableFormats.filter((format) => format.vcodec === 'none');
     const alternativeFormats = audioOnlyFormats.length ? audioOnlyFormats : availableFormats;
+    const isLowQuality = (format) => {
+        const bitrate = Number(format.abr ?? format.tbr);
+        const sampleRate = Number(format.asr);
+        return (bitrate > 0 && bitrate < 96)
+            || (sampleRate > 0 && sampleRate < 32_000)
+            || /\b(?:ultralow|low)\b/i.test(format.format_note ?? '');
+    };
+    const rankedAlternatives = [...alternativeFormats].reverse().sort((left, right) => (
+        Number(isLowQuality(left)) - Number(isLowQuality(right))
+        || Number(/m3u8/.test(right.protocol ?? '')) - Number(/m3u8/.test(left.protocol ?? ''))
+        || Number(right.abr ?? 0) - Number(left.abr ?? 0)
+    ));
 
     return {
         streamUrl: selectedFormat.url,
         httpHeaders: selectedFormat.http_headers ?? mediaInfo.http_headers ?? {},
-        streamAlternatives: [
-            ...alternativeFormats.filter((format) => /m3u8/.test(format.protocol ?? '')).reverse(),
-            ...alternativeFormats.filter((format) => !/m3u8/.test(format.protocol ?? '')).reverse(),
-        ]
+        streamAlternatives: rankedAlternatives
             .filter((format, index, formats) => format.url !== selectedFormat.url
                 && formats.findIndex((other) => other.url === format.url) === index)
             .slice(0, 2)
@@ -356,6 +365,17 @@ function scoreYouTubeCandidate(candidate, song) {
 
     if (title && candidateTitle.includes(title)) score += 30;
     if (artist && candidateText.includes(artist)) score += 24;
+    const artistNames = String(song.uploader ?? '').split(/,|;|\s+&\s+|\s+(?:feat\.?|ft\.?)\s+/i)
+        .map(normalizeMatchText).filter(Boolean);
+    const channelArtist = candidateArtist.replace(/\b(?:topic|official|vevo)\b/g, '').replace(/\s+/g, ' ').trim();
+    const isArtistChannel = artistNames.some((name) => name === channelArtist);
+    if (isArtistChannel) {
+        score += 40;
+        if (/\btopic\b/.test(candidateArtist)) score += 12;
+        if (candidate.channel_is_verified === true) score += 6;
+        if (/\bofficial audio\b/.test(candidateTitle)) score += 10;
+    }
+    if (/\b(?:traducao|legendado|montage|amv|mmv)\b/.test(candidateTitle)) score -= 8;
     getMatchTokens(song.title).forEach((token) => {
         if (candidateTitle.includes(token)) score += 5;
     });
@@ -402,7 +422,10 @@ function isSpotifyCandidateMatch(candidate, song) {
     const matched = titleTokens.filter((token) => candidateTitle.split(' ').includes(token)).length;
     if (matched / titleTokens.length < 0.6) return false;
 
-    const versions = ['cover', 'karaoke', 'slowed', 'sped up', 'speed up', 'nightcore', 'remix', 'live'];
+    const versions = [
+        'cover', 'karaoke', 'instrumental', 'slowed', 'sped up', 'speed up', 'nightcore', 'remix', 'live',
+        '8d', '16d', 'bass boosted', 'bass boost', 'reverb', 'muffled', 'underwater', 'chipmunk',
+    ];
     if (versions.some((version) => new RegExp(`\\b${version}\\b`).test(candidateTitle)
         && !new RegExp(`\\b${version}\\b`).test(expectedTitle))) return false;
 
