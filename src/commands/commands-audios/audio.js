@@ -8,6 +8,7 @@ const {
     SlashCommandBuilder,
     StringSelectMenuBuilder,
 } = require('discord.js');
+const { entersState, VoiceConnectionStatus } = require('@discordjs/voice');
 const path = require('path');
 const fs = require('fs');
 const AudioPlayerManager = require('../../handlers/AudioPlayerHandler');
@@ -126,6 +127,14 @@ module.exports = {
             return interaction.editReply('❌ Não foi possível preparar o soundpad neste servidor.');
         }
         activePlayers.set(guildId, playerManager);
+        try {
+            await entersState(playerManager.connection, VoiceConnectionStatus.Ready, 10_000);
+            if (playerManager.destroyed) throw new Error('Sessão de voz já encerrada.');
+        } catch (error) {
+            playerManager.destroy();
+            console.error('Erro ao conectar o soundpad ao canal de voz:', error);
+            return interaction.editReply('❌ O Soundpad não conseguiu se conectar à call. Confira o canal e tente novamente.');
+        }
 
         // Função para criar embed atualizado
         const createEmbed = () => {
@@ -172,7 +181,7 @@ module.exports = {
                 .setDescription([
                     '> *“Toda grande aventura merece uma trilha digna de virar lenda.”*',
                     '',
-                    `🏰 Salão atual: <#${voiceChannel.id}>`,
+                    `🏰 Salão atual: <#${playerManager.voiceChannel.id}>`,
                     `🔄 Repertório atualizado <t:${refreshTimestamp}:R>`,
                 ].join('\n'))
                 .setColor(0xB8860B)
@@ -266,6 +275,12 @@ module.exports = {
             return interaction.editReply('❌ Não foi possível criar o painel de áudio neste canal.');
         }
 
+        if (playerManager.destroyed) {
+            await sentMessage.delete().catch((error) => {
+                if (Number(error.code) !== 10008) console.error('Erro ao apagar painel de áudio encerrado:', error);
+            });
+            return interaction.editReply('⚠️ O Soundpad foi encerrado antes de o painel ficar pronto.');
+        }
         playerManager.setSentMessage(sentMessage);
         playerManager.setUpdateMessageFunction(async () => {
             if (playerManager.destroyed) return;

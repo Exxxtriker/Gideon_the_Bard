@@ -1,0 +1,29 @@
+services:
+  lavalink:
+    image: ghcr.io/lavalink-devs/lavalink:4.2.2
+    restart: unless-stopped
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      LAVALINK_SERVER_PASSWORD: ${LAVALINK_PASSWORD:?Defina LAVALINK_PASSWORD no .env}
+      SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:-}
+      SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET:-}
+      YOUTUBE_CIPHER_URL: http://yt-cipher:8001
+      YOUTUBE_CIPHER_PASSWORD: ${YOUTUBE_CIPHER_PASSWORD:?Defina YOUTUBE_CIPHER_PASSWORD no .env}
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx768m"
+    depends_on:
+      - yt-cipher
+    ports:
+      - "127.0.0.1:2333:2333"
+    volumes:
+      - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
+      - lavalink-plugins:/opt/Lavalink/plugins
+  yt-cipher:
+    image: ghcr.io/kikkia/yt-cipher:master@sha256:0e4b6dded97558c28421fcb592afffa5b2b27718f8a2c15c1f95c3cc46f98eb3
+    environment:
+      API_TOKEN: ${YOUTUBE_CIPHER_PASSWORD:?Defina YOUTUBE_CIPHER_PASSWORD no .env}
+      OVERRIDE_PLAYER_VARIANT: IAS
+      MAX_THREADS: 2
+    restart: unless-stopped
+
+volumes:
+  lavalink-plugins:

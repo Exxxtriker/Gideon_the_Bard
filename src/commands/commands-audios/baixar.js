@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
+const ffmpegPath = require('ffmpeg-static');
 const {
     MAX_AUDIO_DURATION_SECONDS,
     MAX_DOWNLOADED_AUDIO_BYTES,
@@ -105,12 +106,11 @@ module.exports = {
 
             const ytDlpPath = path.join(__dirname, 'yt-dlp.exe');
             if (!fs.existsSync(ytDlpPath)) throw new Error('O executável yt-dlp.exe não foi encontrado.');
+            if (!ffmpegPath || !fs.existsSync(ffmpegPath)) throw new Error('O FFmpeg do projeto não foi encontrado.');
             const args = [
                 '--ignore-config',
-                '--extractor-args',
-                'youtube:player_client=android',
-                '--user-agent',
-                'Mozilla/5.0',
+                '--js-runtimes', `node:${process.execPath}`,
+                '--ffmpeg-location', ffmpegPath,
                 '-x',
                 '-f', 'bestaudio/best',
                 '--audio-format', 'mp3',

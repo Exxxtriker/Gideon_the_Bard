@@ -18,12 +18,14 @@ const { stopActivityRotation } = require('./src/events/botOn');
 const { configureDnsResolver, PUBLIC_DNS_SERVERS } = require('./src/utils/dnsResolver');
 const { loginWithRetry } = require('./src/utils/discordLogin');
 const { guildQueues, stopCustomQueue } = require('./src/commands/music/play');
+const { closeLavalink, initLavalink, startManagedLavalink } = require('./src/utils/lavalink');
 const activePlayers = require('./src/handlers/activePlayers');
 /* eslint-enable import/order */
 
 const MONGO_OPTIONS = { serverSelectionTimeoutMS: 10_000 };
 const startupAbortController = new AbortController();
 let shuttingDown = false;
+let audioService;
 
 configureDnsResolver();
 
@@ -100,6 +102,8 @@ async function shutdown() {
         if (result.status === 'rejected') console.error('Erro ao encerrar fila de música:', result.reason);
     });
     try {
+        closeLavalink(client);
+        if (audioService?.connected) audioService.disconnect();
         await client.destroy();
     } catch (error) {
         console.error('Erro ao encerrar o cliente Discord:', error);
@@ -110,6 +114,8 @@ async function shutdown() {
 async function start() {
     try {
         if (!process.env.MONGO_URI) throw new Error('Variável de ambiente ausente: MONGO_URI');
+        initLavalink(client);
+        audioService = startManagedLavalink();
         await connectMongo();
         if (shuttingDown) {
             await mongoose.disconnect();

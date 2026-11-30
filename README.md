@@ -37,14 +37,16 @@ Gideon é um bot multitarefa para Discord criado para acompanhar campanhas de RP
 | `/play` | Reproduz uma música, busca ou playlist de YouTube, Spotify ou SoundCloud. |
 | `/soundpad` | Abre o catálogo de áudios locais por categoria, com trilha e efeitos simultâneos e volumes independentes. |
 | `/uploadaudio` | Adiciona um arquivo ao soundboard; restrito aos donos do bot. |
-| `/ytmp3` | Baixa áudios de até 2 horas e 100 MB do YouTube; restrito aos donos do bot. |
+| `/ytmp3` | Baixa áudios de até 2 horas e 250 MB do YouTube; restrito aos donos do bot. |
 | `/audiosize` | Mostra o espaço utilizado pelo catálogo local. |
 
 `/play` e `/soundpad` são mutuamente exclusivos em cada servidor: enquanto um player estiver ativo, o outro ficará bloqueado. O bot encerra a sessão e o menu quando a fila fica inativa ou não existem mais usuários no canal de voz.
 
 A fila do `/play` aceita até 1.000 faixas no total. O histórico do botão anterior conserva as últimas 100 faixas.
 
-O player prepara a próxima faixa durante a reprodução e mantém um cache curto em memória para evitar buscas repetidas. Quando uma URL de áudio falha antes de começar, tenta fontes alternativas já resolvidas antes de executar outra extração. A reprodução permanece sem login no YouTube.
+O `/play` usa Lavalink 4 com Kazagumo e Shoukaku para enviar música ao Discord. O Gideon prepara a próxima faixa durante a reprodução. Para Spotify, o plugin LavaSrc lê os metadados e procura a gravação equivalente no YouTube. Se ele não conseguir carregar o link ou tocar a faixa, o Gideon usa a busca que prioriza o canal do artista.
+
+As buscas, listas e faixas do `/play` passam pelo Lavalink. A disponibilidade do SoundCloud depende do formato oferecido pela fonte. Se a conexão com o Lavalink cair durante uma sessão, a fila fica em pausa. Use **Continuar** quando o serviço voltar para retomar a faixa do início ou do tempo marcado no link.
 
 O `/play` identifica automaticamente vídeos, playlists e Mixes do YouTube:
 
@@ -132,7 +134,6 @@ Os pacotes possuem probabilidades próprias por categoria e raridade. Pacotes es
 - [Node.js](https://nodejs.org/) 22.12 ou superior.
 - Uma aplicação configurada no [Discord Developer Portal](https://discord.com/developers/applications).
 - Uma instância do MongoDB, local ou no MongoDB Atlas.
-- No Windows, permissão para executar o `yt-dlp.exe` incluído no projeto.
 - Credenciais da API do Spotify são recomendadas para playlists e metadados completos.
 
 No Developer Portal, habilite o intent **Message Content** para permitir a detecção automática de expressões de dados no chat. Na instalação do app, mantenha os escopos `bot` e `applications.commands`.
@@ -157,6 +158,22 @@ O processo normal de inicialização não republica os comandos. Execute `npm ru
 
 No Windows, depois de instalar as dependências e configurar o `.env`, dê dois cliques em **Iniciar Gideon.vbs** para rodar o bot sem janela de terminal. Consulte `logs/log.txt` para erros do bot e `logs/inicializador.txt` para a saída de erro do processo na inicialização.
 
+### Serviço de música
+
+Ao abrir o Gideon, o bot procura um Lavalink em `127.0.0.1:2333`. Se necessário, inicia o Docker Desktop e sobe o Lavalink e o `yt-cipher` pelo Compose. Use o [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) em modo de contêineres Linux. Ao encerrar o Gideon, ele para os serviços que iniciou. Uma instância já em execução é reutilizada.
+
+Para administrar os serviços manualmente na raiz do bot:
+
+```powershell
+npm run lavalink:up
+docker compose logs -f lavalink
+npm run lavalink:down
+```
+
+A porta `2333` é publicada só em `127.0.0.1`. O serviço `yt-cipher` fica na rede interna do Compose e resolve as assinaturas de vídeos públicos do YouTube.
+
+Quando o Docker estiver indisponível, o Gideon usa a opção portátil se o Java 21, o `Lavalink.jar` e o `yt-cipher.exe` estiverem preparados em `.runtime-tmp/lavalink`. Use `GIDEON_LAVALINK_LOCAL=false` para confiar apenas no Docker, ou `GIDEON_LAVALINK_AUTOSTART=false` para gerenciar o servidor manualmente.
+
 ## Configuração
 
 Crie um arquivo `.env` na raiz do projeto:
@@ -165,6 +182,10 @@ Crie um arquivo `.env` na raiz do projeto:
 TOKEN=token_do_bot
 CLIENT_ID=id_da_aplicacao
 MONGO_URI=mongodb+srv://usuario:senha@cluster/banco
+
+# Obrigatórias para o Docker Compose
+LAVALINK_PASSWORD=senha_do_lavalink
+YOUTUBE_CIPHER_PASSWORD=senha_interna_do_yt_cipher
 
 # Opcionais
 APPLICATION_ID=id_da_aplicacao
@@ -181,6 +202,9 @@ CUSTOM_DNS=true
 | `APPLICATION_ID` | Não | ID usado pelo gerenciador de emojis; usa a aplicação conectada como alternativa. |
 | `SPOTIFY_CLIENT_ID` | Não | Client ID da API oficial do Spotify. |
 | `SPOTIFY_CLIENT_SECRET` | Não | Client secret da API oficial do Spotify. |
+| `LAVALINK_URL` | Não | Padrão `http://127.0.0.1:2333`. Para um serviço remoto, use HTTPS e configure uma senha própria. |
+| `LAVALINK_PASSWORD` | No Compose | Senha do serviço de música, compartilhada entre o bot e o Lavalink. |
+| `YOUTUBE_CIPHER_PASSWORD` | No Compose | Senha interna compartilhada entre Lavalink e yt-cipher. Use um valor diferente de `LAVALINK_PASSWORD`. |
 | `CUSTOM_DNS` | Não | `true` força DNS público; `false` desativa o fallback de DNS do MongoDB. |
 | `NO_COLOR` | Não | Desativa as cores ANSI do painel do terminal. |
 
@@ -190,7 +214,7 @@ Nunca publique `.env`, tokens, credenciais do MongoDB ou cookies do navegador. E
 
 O bot reproduz o YouTube sem login e sem importar sessões do navegador. Vídeos que exigem autenticação ou confirmação de idade podem ficar indisponíveis.
 
-Se o Windows bloquear o executável, abra as propriedades de `src/commands/commands-audios/yt-dlp.exe`, marque **Desbloquear** e aplique a alteração.
+O `/ytmp3` usa o executável `src/commands/commands-audios/yt-dlp.exe`, o Node.js em execução e o FFmpeg instalado pelas dependências do projeto. Se o Windows bloquear o executável, abra suas propriedades e marque **Desbloquear**.
 
 ## Scripts de desenvolvimento
 

@@ -1,0 +1,51 @@
+server:
+  address: 127.0.0.1
+  port: 2333
+
+lavalink:
+  plugins:
+    - dependency: com.github.topi314.lavasrc:lavasrc-plugin:4.8.3
+      repository: https://maven.lavalink.dev/releases
+      snapshot: false
+    - dependency: dev.lavalink.youtube:youtube-plugin:1.18.2
+      repository: https://maven.lavalink.dev/releases
+      snapshot: false
+  server:
+    password: ${LAVALINK_PASSWORD:gideon-local}
+    sources:
+      youtube: false
+      bandcamp: false
+      soundcloud: true
+      twitch: false
+      vimeo: false
+      nico: false
+      http: false
+      local: false
+    opusEncodingQuality: 10
+
+plugins:
+  lavasrc:
+    providers:
+      - 'ytsearch:"%ISRC%"'
+      - 'ytsearch:%QUERY%'
+    sources:
+      spotify: true
+    spotify:
+      clientId: ${SPOTIFY_CLIENT_ID:}
+      clientSecret: ${SPOTIFY_CLIENT_SECRET:}
+      countryCode: BR
+      playlistLoadLimit: 10
+  youtube:
+    enabled: true
+    allowSearch: true
+    allowDirectVideoIds: true
+    allowDirectPlaylistIds: true
+    remoteCipher:
+      url: ${YOUTUBE_CIPHER_URL:http://127.0.0.1:8001}
+      password: ${YOUTUBE_CIPHER_PASSWORD:gideon-cipher-local}
+    clients:
+      - MUSIC
+      - ANDROID_VR
+      - WEB
+      - MWEB
+      - WEBEMBEDDED

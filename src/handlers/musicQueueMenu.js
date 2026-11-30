@@ -1,10 +1,10 @@
 const { randomUUID } = require('node:crypto');
 const {
-    ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder,
-    StringSelectMenuBuilder, escapeMarkdown, parseEmoji,
+    ActionRowBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MessageFlags,
+    SeparatorBuilder, StringSelectMenuBuilder, TextDisplayBuilder, escapeMarkdown, parseEmoji,
 } = require('discord.js');
 const {
-    guildQueues, getPlatformIcon, getSongPlatform, prioritizeQueuedSong,
+    guildQueues, getPlatformIcon, getQueueVoiceChannelId, getSongPlatform, prioritizeQueuedSong,
 } = require('../commands/music/play');
 const { guardComponentHandler } = require('../utils/componentHandler');
 
@@ -26,7 +26,19 @@ function songName(song, maxLength = 45) {
     return String(song?.title ?? song?.name ?? 'Balada desconhecida').replace(/\s+/g, ' ').slice(0, maxLength);
 }
 
-function buildQueueMenu(queue, requestedPage = 0) {
+function createQueuePanel() {
+    return new ContainerBuilder()
+        .setAccentColor(0x71385E)
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent('## 📜 Pergaminho das Baladas'))
+        .addSeparatorComponents(new SeparatorBuilder());
+}
+
+function queueNotice(content) {
+    const panel = createQueuePanel().addTextDisplayComponents(new TextDisplayBuilder().setContent(content));
+    return { components: [panel], allowedMentions: { parse: [] } };
+}
+
+function buildQueueMenu(queue, requestedPage = 0, notice = '') {
     const pending = queue.songs.slice(1);
     const totalPages = Math.max(1, Math.ceil(pending.length / PAGE_SIZE));
     const page = Math.max(0, Math.min(totalPages - 1, requestedPage));
@@ -35,31 +47,30 @@ function buildQueueMenu(queue, requestedPage = 0) {
     const lines = tracks.map((song, index) => (
         `**${start + index + 1}.** ${getPlatformIcon(song)} ${escapeMarkdown(songName(song))}`
     ));
-    const embed = new EmbedBuilder()
-        .setColor(0xC9A227)
-        .setTitle('📜 Pergaminho das baladas')
-        .setDescription([
-            `🎻 Agora: **${escapeMarkdown(songName(queue.songs[0], 90))}**`,
-            '',
-            lines.length ? lines.join('\n') : '*Não há outras músicas aguardando.*',
-            '',
-            'Escolha uma faixa para **tocar agora**. As demais continuam na mesma ordem.',
-        ].join('\n'))
-        .setFooter({ text: `Página ${page + 1}/${totalPages} • ${pending.length} faixa(s) aguardando` });
-    const components = [];
+    const current = queue.songs[0];
+    const panel = createQueuePanel();
+    panel.addTextDisplayComponents(new TextDisplayBuilder().setContent([
+        current ? `🎻 **Agora** · ${getPlatformIcon(current)} ${escapeMarkdown(songName(current, 90))}` : '🎻 **Agora** · Nenhuma faixa',
+        '',
+        lines.length ? lines.join('\n') : '*Não há outras músicas aguardando.*',
+    ].join('\n')));
+    panel.addSeparatorComponents(new SeparatorBuilder());
+    const count = `${pending.length} ${pending.length === 1 ? 'faixa' : 'faixas'}`;
+    panel.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# Página ${page + 1}/${totalPages} · ${count} na fila`));
+    if (notice) panel.addTextDisplayComponents(new TextDisplayBuilder().setContent(notice));
     if (tracks.length > 0) {
         const select = new StringSelectMenuBuilder()
             .setCustomId(SELECT_ID)
-            .setPlaceholder('Qual balada deseja ouvir agora?')
+            .setPlaceholder('Escolha uma faixa para tocar agora')
             .addOptions(tracks.map((song, index) => ({
                 label: `${start + index + 1}. ${songName(song, 90)}`.slice(0, 100),
                 value: getQueuedSongId(song),
                 description: `${getSongPlatform(song)} • ${song.formattedDuration ?? 'Duração desconhecida'}`.slice(0, 100),
                 emoji: parseEmoji(getPlatformIcon(song)) ?? '🎵',
             })));
-        components.push(new ActionRowBuilder().addComponents(select));
+        panel.addActionRowComponents(new ActionRowBuilder().addComponents(select));
     }
-    components.push(new ActionRowBuilder().addComponents(
+    panel.addActionRowComponents(new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId(PREVIOUS_ID).setEmoji('◀️')
             .setStyle(ButtonStyle.Secondary)
             .setDisabled(page === 0),
@@ -71,7 +82,7 @@ function buildQueueMenu(queue, requestedPage = 0) {
     return {
         page,
         data: {
-            content: null, embeds: [embed], components, allowedMentions: { parse: [] },
+            components: [panel], allowedMentions: { parse: [] },
         },
     };
 }
@@ -80,7 +91,7 @@ async function openMusicQueue(interaction) {
     const queue = guildQueues.get(interaction.guildId);
     if (!queue) throw new Error('Esta fila já foi encerrada.');
     let view = buildQueueMenu(queue);
-    const message = await interaction.followUp({ ...view.data, flags: 64 });
+    const message = await interaction.followUp({ ...view.data, flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2] });
     const edit = (payload) => interaction.webhook.editMessage(message.id, payload);
     const collector = message.createMessageComponentCollector({
         time: 180_000,
@@ -89,8 +100,8 @@ async function openMusicQueue(interaction) {
     let active = true;
     let controls = Promise.resolve();
     collector.on('collect', guardComponentHandler(async (component) => {
-        if (component.member?.voice?.channelId !== queue.connection.joinConfig.channelId) {
-            await component.reply({ content: '⚠️ Entre no mesmo canal de voz do bot para escolher uma faixa.', flags: 64 });
+        if (!getQueueVoiceChannelId(queue) || component.member?.voice?.channelId !== getQueueVoiceChannelId(queue)) {
+            await component.reply({ content: '⚠️ Entre no mesmo canal de voz do bot para escolher uma faixa.', flags: MessageFlags.Ephemeral });
             return;
         }
         await component.deferUpdate();
@@ -98,12 +109,12 @@ async function openMusicQueue(interaction) {
             if (!active) return;
             if (guildQueues.get(interaction.guildId) !== queue) {
                 collector.stop('closed');
-                await edit({ content: '📜 Esta fila foi encerrada. Abra o Pergaminho no painel atual.', embeds: [], components: [] });
+                await edit(queueNotice('Esta fila foi encerrada. Abra **Fila** no painel atual.'));
                 return;
             }
             if (component.customId === CLOSE_ID) {
                 collector.stop('closed');
-                await edit({ content: '📜 Pergaminho fechado.', embeds: [], components: [] });
+                await edit(queueNotice('Pergaminho fechado.'));
                 return;
             }
             if (component.customId === SELECT_ID) {
@@ -111,19 +122,14 @@ async function openMusicQueue(interaction) {
                 try {
                     const playing = await prioritizeQueuedSong(interaction.guildId, song);
                     collector.stop('selected');
-                    await edit({
-                        content: playing
-                            ? `🎶 **${escapeMarkdown(songName(song, 120))}** recebeu prioridade. Depois dela, a fila segue na ordem anterior.`
-                            : '⚠️ Essa faixa não pôde ser reproduzida. A fila continuou com as músicas restantes.',
-                        embeds: [],
-                        components: [],
-                        allowedMentions: { parse: [] },
-                    });
+                    await edit(queueNotice(playing
+                        ? `🎶 **${escapeMarkdown(songName(song, 120))}** recebeu prioridade. Depois dela, a fila segue na ordem anterior.`
+                        : '⚠️ Essa faixa não pôde ser reproduzida. A fila continuou com as músicas restantes.'));
                     return;
                 } catch (error) {
                     if (!EXPECTED_ERRORS.has(error.code)) throw error;
-                    view = buildQueueMenu(queue, view.page);
-                    await edit({ ...view.data, content: `⚠️ ${error.message}` });
+                    view = buildQueueMenu(queue, view.page, `⚠️ ${error.message}`);
+                    await edit(view.data);
                     return;
                 }
             }
@@ -137,7 +143,7 @@ async function openMusicQueue(interaction) {
     collector.on('end', (_, reason) => {
         active = false;
         if (reason === 'selected' || reason === 'closed') return;
-        controls.then(() => edit({ components: [] })).catch((error) => {
+        controls.then(() => edit(queueNotice('A seleção expirou. Abra **Fila** novamente para escolher uma faixa.'))).catch((error) => {
             if (![10008, 10062].includes(Number(error.code))) console.error('Erro ao encerrar seleção da fila:', error);
         });
     });

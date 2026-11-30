@@ -84,6 +84,10 @@ class AudioPlayerManager {
             connection: this.connection,
             player: this.player,
             onLeave: () => this.destroy({ deleteMessage: true }),
+            onChannelChanged: (channel) => {
+                this.voiceChannel = channel;
+                this.requestMessageUpdate();
+            },
         });
     }
 

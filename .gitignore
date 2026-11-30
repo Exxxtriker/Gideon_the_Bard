@@ -2,12 +2,8 @@
 node_modules
 src/commands/commands-audios/audios/*
 !src/commands/commands-audios/audios/.gitkeep
-# Cookies de autenticação locais do yt-dlp (nunca enviar ao Git)
-cookies.txt
-src/commands/commands-audios/cookies*.txt
-*.cookies.txt
+# Arquivos locais de sessão
 *cookies*.txt
 logs/*.txt
-# Artefatos temporarios de diagnostico do yt-dlp
+# Runtime e arquivos temporários locais
 .runtime-tmp/
-.tmp-ytdlp/

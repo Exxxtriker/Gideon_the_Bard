@@ -10,6 +10,8 @@ const SECRET_ENV_KEYS = [
     'MONGO_URI',
     'SPOTIFY_CLIENT_ID',
     'SPOTIFY_CLIENT_SECRET',
+    'LAVALINK_PASSWORD',
+    'YOUTUBE_CIPHER_PASSWORD',
 ];
 let installed = false;
 const registeredClients = new WeakSet();

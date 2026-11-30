@@ -4,7 +4,7 @@ const { AudioPlayerStatus, VoiceConnectionStatus } = require('@discordjs/voice')
 const VOICE_IDLE_TIMEOUT_MS = 3 * 60 * 1000;
 
 function createVoiceSessionGuard({
-    client, connection, player, voiceChannel, onLeave,
+    client, connection, player, voiceChannel, onLeave, onChannelChanged,
     timers = { setTimeout, clearTimeout },
 }) {
     let channel = voiceChannel;
@@ -22,7 +22,7 @@ function createVoiceSessionGuard({
         clearIdleTimeout();
         client.removeListener('voiceStateUpdate', onVoiceState);
         player.removeListener('stateChange', syncState);
-        connection.removeListener(VoiceConnectionStatus.Destroyed, onDestroyed);
+        connection?.removeListener(VoiceConnectionStatus.Destroyed, onDestroyed);
     }
 
     function leave(reason) {
@@ -52,12 +52,16 @@ function createVoiceSessionGuard({
 
     function onVoiceState(oldState, newState) {
         if (newState.guild.id !== voiceChannel.guild.id) return;
-        if (newState.id === client.user.id) {
+        if (newState.id === client.user?.id) {
             if (!newState.channelId) {
                 leave('disconnected');
                 return;
             }
-            channel = newState.channel;
+            if (newState.channel && newState.channel.id !== channel?.id) {
+                const previous = channel;
+                channel = newState.channel;
+                onChannelChanged?.(channel, previous);
+            }
         }
         if (oldState.channelId === channel?.id || newState.channelId === channel?.id) checkChannel();
     }
@@ -68,7 +72,7 @@ function createVoiceSessionGuard({
 
     client.on('voiceStateUpdate', onVoiceState);
     player.on('stateChange', syncState);
-    connection.on(VoiceConnectionStatus.Destroyed, onDestroyed);
+    connection?.on(VoiceConnectionStatus.Destroyed, onDestroyed);
     syncState();
     queueMicrotask(checkChannel);
 
