@@ -4,7 +4,7 @@
   "description": "",
   "main": "app.js",
   "scripts": {
-    "start": "cls && node app.js",
+    "start": "node scripts/runBot.js",
     "dev": "nodemon app.js --ignore config.json",
     "lavalink:up": "docker compose up -d",
     "lavalink:down": "docker compose down",

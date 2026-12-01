@@ -17,7 +17,7 @@ const { token } = require('./config');
 const { stopActivityRotation } = require('./src/events/botOn');
 const { configureDnsResolver, PUBLIC_DNS_SERVERS } = require('./src/utils/dnsResolver');
 const { loginWithRetry } = require('./src/utils/discordLogin');
-const { guildQueues, stopCustomQueue } = require('./src/commands/music/play');
+const { guildQueues, stopCustomQueue, recoverLavalinkQueues } = require('./src/commands/music/play');
 const { closeLavalink, initLavalink, startManagedLavalink } = require('./src/utils/lavalink');
 const activePlayers = require('./src/handlers/activePlayers');
 /* eslint-enable import/order */
@@ -26,6 +26,8 @@ const MONGO_OPTIONS = { serverSelectionTimeoutMS: 10_000 };
 const startupAbortController = new AbortController();
 let shuttingDown = false;
 let audioService;
+let audioRestartTimer;
+let audioRestartDelay = 5_000;
 
 configureDnsResolver();
 
@@ -89,6 +91,7 @@ async function shutdown() {
     if (shuttingDown) return;
     shuttingDown = true;
     startupAbortController.abort();
+    clearTimeout(audioRestartTimer);
     stopActivityRotation(client);
     for (const manager of activePlayers.values()) {
         try {
@@ -111,11 +114,32 @@ async function shutdown() {
     await mongoose.disconnect().catch((error) => console.error('Erro ao desconectar MongoDB:', error));
 }
 
+function startAudioService() {
+    if (shuttingDown) return;
+    const service = startManagedLavalink();
+    audioService = service;
+    if (!service) return;
+    const startedAt = Date.now();
+    service.once('close', (code) => {
+        if (shuttingDown || audioService !== service || code === 0) return;
+        if (Date.now() - startedAt >= 60_000) audioRestartDelay = 5_000;
+        audioRestartTimer = setTimeout(() => {
+            try {
+                startAudioService();
+            } catch (error) {
+                console.error('Erro ao iniciar novamente o serviço de áudio:', error);
+            }
+        }, audioRestartDelay);
+        audioRestartTimer.unref();
+        audioRestartDelay = Math.min(audioRestartDelay * 2, 60_000);
+    });
+}
+
 async function start() {
     try {
         if (!process.env.MONGO_URI) throw new Error('Variável de ambiente ausente: MONGO_URI');
-        initLavalink(client);
-        audioService = startManagedLavalink();
+        initLavalink(client, { onReady: () => recoverLavalinkQueues(client) });
+        startAudioService();
         await connectMongo();
         if (shuttingDown) {
             await mongoose.disconnect();
@@ -139,5 +163,6 @@ async function start() {
 
 process.once('SIGINT', shutdown);
 process.once('SIGTERM', shutdown);
+if (process.connected) process.once('disconnect', shutdown);
 
 start();

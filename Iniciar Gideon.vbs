@@ -25,7 +25,7 @@ If Err.Number <> 0 Or result <> 0 Then LogFailure "A versao do Node.js precisa s
 If Not files.FileExists(files.BuildPath(root, "node_modules\discord.js\package.json")) Then LogFailure "Dependencias ausentes. Execute npm ci na pasta do bot."
 
 ' O logger do bot grava em log.txt. O stderr anterior ao logger fica separado.
-shell.Run command & "node.exe app.js >nul 2>>logs\inicializador.txt", 0, False
+shell.Run command & "node.exe scripts\runBot.js >nul 2>>logs\inicializador.txt", 0, False
 If Err.Number <> 0 Then LogFailure "Nao foi possivel iniciar o processo do bot."
 WScript.Quit 0
 

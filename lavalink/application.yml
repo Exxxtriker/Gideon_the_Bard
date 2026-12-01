@@ -60,5 +60,7 @@ plugins:
       - TV
 
 logging:
+  request:
+    enabled: false
   level:
     dev.lavalink.youtube.http.YoutubeOauth2Handler: WARN

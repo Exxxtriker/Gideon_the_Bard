@@ -779,7 +779,10 @@ function createPlayerMessage(guildId) {
     const isPreparing = queue.player?.state?.status === AudioPlayerStatus.Buffering;
     let state = 'Tocando agora';
     let color = 0x71385E;
-    if (isPaused) {
+    if (queue.nodeOffline && queue.resumeWhenNodeReady) {
+        state = 'Reconectando o áudio…';
+        color = 0x7656A4;
+    } else if (isPaused) {
         state = 'Em pausa';
         color = 0xC39A55;
     } else if (isPreparing) {
@@ -870,14 +873,25 @@ async function playNext(guildId) {
     }
 
     const song = queue.songs[0];
-    if (queue.nodeOffline) await reconnectQueue(guildId, queue); // eslint-disable-line no-use-before-define
+    if (queue.nodeOffline) {
+        queue.reconnecting = reconnectQueue(guildId, queue); // eslint-disable-line no-use-before-define
+        try {
+            await queue.reconnecting;
+        } finally {
+            queue.reconnecting = null;
+        }
+    }
     if (guildQueues.get(guildId) !== queue || queue.songs[0] !== song) return;
     queue.paused = false;
     await resolveLavalinkSong(queue.voiceChannel.client, song);
     if (guildQueues.get(guildId) !== queue || queue.songs[0] !== song) return;
-    const position = queue.playbackResume?.song === song
-        ? queue.playbackResume.positionMs : Math.round((song.startTime ?? 0) * 1_000);
+    const savedPosition = [queue.nodeResume, queue.playbackResume].find((item) => item?.song === song)?.positionMs;
+    const position = savedPosition ?? Math.round((song.startTime ?? 0) * 1_000);
     await queue.player.playEncoded(song.encoded, position, queue.volume);
+    if (!queue.nodeOffline) {
+        queue.nodeResume = null;
+        queue.resumeWhenNodeReady = false;
+    }
     if (guildQueues.get(guildId) === queue && queue.player.state.status === AudioPlayerStatus.Buffering) {
         await updateMessage(guildId);
     }
@@ -901,6 +915,7 @@ async function playNextAvailable(guildId, starter = playNext) {
             playbackError.platform ??= getSongPlatform(song);
             playbackError.track ??= title;
             if (playbackError.code === 'LAVALINK_UNAVAILABLE') {
+                queue.resumeWhenNodeReady = true;
                 queue.paused = true;
                 await Promise.all([updateMessage(guildId), setVoiceChannelStatus(queue.voiceChannel, null)]);
                 throw playbackError;
@@ -1041,6 +1056,7 @@ async function stopCustomQueue(guildId) {
     queue.songs = [];
     guildQueues.delete(guildId);
     const close = Promise.resolve().then(async () => {
+        await queue.reconnecting?.catch(() => {});
         await Promise.all([
             queue.player.destroy(), closePlayerMessage(guildId), setVoiceChannelStatus(queue.voiceChannel, null),
         ]);
@@ -1055,10 +1071,11 @@ async function stopCustomQueue(guildId) {
 }
 
 function flushLavalinkIdle(queue) {
-    if (queue.starting || queue.transitioning || !queue.remoteIdle) return;
+    if (queue.starting || queue.transitioning) return;
     const advance = queue.remoteIdle;
     queue.remoteIdle = null;
-    queueMicrotask(advance);
+    if (advance) queueMicrotask(advance);
+    else if (queue.recoverWhenIdle) queueMicrotask(queue.recoverWhenIdle);
 }
 
 async function toggleQueuePause(guildId, queue) {
@@ -1080,6 +1097,33 @@ async function toggleQueuePause(guildId, queue) {
         queue.transitioning = false;
         flushLavalinkIdle(queue);
     }
+}
+
+async function recoverLavalinkQueue(guildId, queue) {
+    queue.recoverWhenIdle = null;
+    if (guildQueues.get(guildId) !== queue || !queue.resumeWhenNodeReady || !queue.songs.length) return;
+    if (queue.starting || queue.transitioning) {
+        queue.recoverWhenIdle = () => recoverLavalinkQueue(guildId, queue);
+        return;
+    }
+    if (!queue.voiceChannel.members.some((member) => !member.user.bot)) return;
+    try {
+        await toggleQueuePause(guildId, queue);
+    } catch (error) {
+        error.guild ??= guildId;
+        console.error('Erro ao retomar a fila após a reconexão do Lavalink:', error);
+    }
+}
+
+async function recoverLavalinkQueues(client) {
+    const queues = [...guildQueues.entries()].filter(([, queue]) => queue.voiceChannel.client === client && queue.resumeWhenNodeReady);
+    const recover = async () => {
+        const next = queues.shift();
+        if (!next) return;
+        await recoverLavalinkQueue(...next);
+        await recover();
+    };
+    await Promise.all(Array.from({ length: Math.min(4, queues.length) }, recover));
 }
 
 async function adjustQueuePlayback(queue, { seekMs, volumeSteps }) {
@@ -1234,8 +1278,13 @@ function bindQueuePlayer(guild, voiceChannel, player, existingQueue) {
         stopCustomQueue(guild.id).catch((error) => console.error('Erro ao limpar a conexão do Lavalink:', error));
     });
 
-    player.on('nodeClosed', () => {
+    player.on('nodeClosed', (positionMs) => {
         if (guildQueues.get(guild.id) !== queue || queue.player !== player) return;
+        queue.resumeWhenNodeReady ||= !queue.paused;
+        const song = queue.songs[0];
+        if (song?.seekable && Number.isFinite(positionMs) && positionMs > 0) {
+            queue.nodeResume = { song, positionMs: Math.max(0, positionMs - 500) };
+        }
         queue.nodeOffline = true;
         player.emit(AudioPlayerStatus.Idle);
     });
@@ -1253,11 +1302,8 @@ function bindQueuePlayer(guild, voiceChannel, player, existingQueue) {
             try {
                 const failedSong = q.songs[0];
                 if (q.nodeOffline) {
-                    if (!failedSong) await stopCustomQueue(guild.id);
-                    else {
-                        q.paused = true;
-                        await Promise.all([updateMessage(guild.id), setVoiceChannelStatus(q.voiceChannel, null)]);
-                    }
+                    q.paused = Boolean(failedSong);
+                    await Promise.all([updateMessage(guild.id), setVoiceChannelStatus(q.voiceChannel, null)]);
                     return;
                 }
                 const playbackFailed = Boolean(remoteFailure);
@@ -1383,7 +1429,8 @@ async function enqueueSongs(guild, voiceChannel, songs, helpers = {}) {
     }
     queue.songs.push(...songs);
 
-    if (queue.player.state.status === AudioPlayerStatus.Idle && !queue.paused && !queue.starting && !queue.transitioning) {
+    if (queue.player.state.status === AudioPlayerStatus.Idle && (!queue.paused || queue.resumeWhenNodeReady)
+        && !queue.starting && !queue.transitioning) {
         queue.starting = true;
         try {
             const playing = await start(guild.id);
@@ -1524,6 +1571,7 @@ module.exports = {
     getPlatformIcon,
     getQueueVoiceChannelId,
     toggleQueuePause,
+    recoverLavalinkQueues,
     toggleQueueAutoplay,
     adjustQueuePlayback,
     PLATFORM_EMOJIS,

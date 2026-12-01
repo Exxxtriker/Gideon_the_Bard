@@ -39,7 +39,7 @@ function unavailable(cause) {
     ), { code: 'LAVALINK_UNAVAILABLE' });
 }
 
-function initLavalink(client) {
+function initLavalink(client, { onReady } = {}) {
     const address = new URL(process.env.LAVALINK_URL || 'http://127.0.0.1:2333');
     const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(address.hostname);
     if (!['http:', 'https:'].includes(address.protocol) || address.pathname !== '/'
@@ -75,7 +75,11 @@ function initLavalink(client) {
         }, 8_000);
         entry.retry.unref?.();
     });
-    manager.shoukaku.on('ready', () => { entry.reportedError = false; });
+    manager.shoukaku.on('ready', () => {
+        if (managers.get(client) !== entry) return;
+        entry.reportedError = false;
+        Promise.resolve().then(() => onReady?.()).catch((error) => console.error('Erro ao recuperar filas do Lavalink:', error));
+    });
     manager.shoukaku.on('close', (name) => {
         for (const player of manager.players.values()) {
             if (player.shoukaku.node.name === name) player.shoukaku.emit('gideonNodeClosed');
@@ -212,11 +216,12 @@ class LavalinkPlayback extends EventEmitter {
     }
 
     markNodeOffline() {
+        const position = this.current?.position;
         this.clearCurrent();
         const previous = this.state;
         this.state = { status: AudioPlayerStatus.Idle };
         this.emit('stateChange', previous, this.state);
-        this.emit('nodeClosed');
+        this.emit('nodeClosed', position);
     }
 
     get voiceChannelId() {

@@ -61,8 +61,7 @@ async function checkEmblems(profile) {
     const newEmblems = [];
     const newRewards = [];
 
-    profile.emblems = profile.emblems || [];
-    profile.rewards = profile.rewards || [];
+    const existingEmblems = new Set(profile.emblems ?? []);
 
     // Regras mais difíceis para desbloqueio
     const emblemRules = [
@@ -99,14 +98,17 @@ async function checkEmblems(profile) {
         if (
             profile.points >= rule.points
             && profile.level >= rule.level
-            && !profile.emblems.includes(rule.emblem)
+            && !existingEmblems.has(rule.emblem)
         ) {
-            profile.emblems.push(rule.emblem);
-            newEmblems.push(rule.emblem);
+            // O predicado e o $addToSet impedem notificações duplicadas entre interações ou processos.
+            const result = await Profile.updateOne( // eslint-disable-line no-await-in-loop
+                { guildId: profile.guildId, userId: profile.userId, emblems: { $ne: rule.emblem } },
+                { $addToSet: { emblems: rule.emblem } },
+            );
+            if (result.modifiedCount === 1) newEmblems.push(rule.emblem);
         }
     }
 
-    if (newEmblems.length > 0 || newRewards.length > 0) await profile.save();
     return { newEmblems, newRewards };
 }
 

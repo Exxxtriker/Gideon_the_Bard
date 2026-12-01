@@ -2,6 +2,32 @@
 const { AudioPlayerStatus, VoiceConnectionStatus } = require('@discordjs/voice');
 
 const VOICE_IDLE_TIMEOUT_MS = 3 * 60 * 1000;
+const voiceListeners = new WeakMap();
+
+function subscribeVoiceState(client, guildId, listener) {
+    let entry = voiceListeners.get(client);
+    if (!entry) {
+        const guilds = new Map();
+        const dispatch = (previous, current) => {
+            guilds.get(current.guild.id)?.forEach((handler) => handler(previous, current));
+        };
+        entry = { guilds, dispatch };
+        voiceListeners.set(client, entry);
+        client.on('voiceStateUpdate', dispatch);
+    }
+    const { guilds, dispatch } = entry;
+    if (!guilds.has(guildId)) guilds.set(guildId, new Set());
+    const listeners = guilds.get(guildId);
+    listeners.add(listener);
+    return () => {
+        listeners.delete(listener);
+        if (!listeners.size) guilds.delete(guildId);
+        if (!guilds.size) {
+            client.removeListener('voiceStateUpdate', dispatch);
+            voiceListeners.delete(client);
+        }
+    };
+}
 
 function createVoiceSessionGuard({
     client, connection, player, voiceChannel, onLeave, onChannelChanged,
@@ -20,7 +46,7 @@ function createVoiceSessionGuard({
         if (disposed) return;
         disposed = true;
         clearIdleTimeout();
-        client.removeListener('voiceStateUpdate', onVoiceState);
+        unsubscribeVoiceState(); // eslint-disable-line no-use-before-define
         player.removeListener('stateChange', syncState);
         connection?.removeListener(VoiceConnectionStatus.Destroyed, onDestroyed);
     }
@@ -51,7 +77,6 @@ function createVoiceSessionGuard({
     }
 
     function onVoiceState(oldState, newState) {
-        if (newState.guild.id !== voiceChannel.guild.id) return;
         if (newState.id === client.user?.id) {
             if (!newState.channelId) {
                 leave('disconnected');
@@ -70,7 +95,7 @@ function createVoiceSessionGuard({
         leave('disconnected');
     }
 
-    client.on('voiceStateUpdate', onVoiceState);
+    const unsubscribeVoiceState = subscribeVoiceState(client, voiceChannel.guild.id, onVoiceState);
     player.on('stateChange', syncState);
     connection?.on(VoiceConnectionStatus.Destroyed, onDestroyed);
     syncState();
