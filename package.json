@@ -9,6 +9,7 @@
     "lavalink:up": "docker compose up -d",
     "lavalink:down": "docker compose down",
     "lavalink:local": "node scripts/runLavalinkLocal.js",
+    "lavalink:oauth": "node scripts/runYoutubeOAuth.js",
     "deploy:commands": "node slashBuilder.js",
     "lint": "eslint app.js config.js slashBuilder.js src scripts",
     "validate": "node scripts/validateCommands.js"

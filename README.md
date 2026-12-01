@@ -212,7 +212,9 @@ Nunca publique `.env`, tokens, credenciais do MongoDB ou cookies do navegador. E
 
 ## Reprodução do YouTube
 
-O bot reproduz o YouTube sem login e sem importar sessões do navegador. Vídeos que exigem autenticação ou confirmação de idade podem ficar indisponíveis.
+Por padrão, o bot reproduz o YouTube sem login. Para vincular uma conta adulta que já consegue assistir aos vídeos restritos, execute `npm run lavalink:oauth` com o runtime portátil preparado. Abra a página de ativação indicada e autorize pelo código exibido. O comando salva `YOUTUBE_OAUTH_REFRESH_TOKEN` e ativa `YOUTUBE_OAUTH_ENABLED` no `.env`. Reinicie o serviço de áudio para usar a conta. No Docker, rode `npm run lavalink:up` para recriar o serviço com a configuração atualizada.
+
+Use uma conta separada da sua conta principal. O plugin alerta para limites de uso e possível suspensão da conta. Para desativar a autenticação, defina `YOUTUBE_OAUTH_ENABLED=false` no `.env` e reinicie o serviço de áudio.
 
 O `/ytmp3` usa o executável `src/commands/commands-audios/yt-dlp.exe`, o Node.js em execução e o FFmpeg instalado pelas dependências do projeto. Se o Windows bloquear o executável, abra suas propriedades e marque **Desbloquear**.
 

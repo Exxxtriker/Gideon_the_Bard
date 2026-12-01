@@ -120,6 +120,8 @@ async function main() {
     const {
         SPOTIFY_CLIENT_ID: spotifyClientId,
         SPOTIFY_CLIENT_SECRET: spotifyClientSecret,
+        YOUTUBE_OAUTH_ENABLED: youtubeOauthEnabled,
+        YOUTUBE_OAUTH_REFRESH_TOKEN: youtubeOauthRefreshToken,
         ...serviceEnv
     } = process.env;
     startProcess(cipher, [], {
@@ -140,6 +142,8 @@ async function main() {
         SPOTIFY_CLIENT_SECRET: spotifyClientSecret || settings.SPOTIFY_CLIENT_SECRET || '',
         YOUTUBE_CIPHER_URL: 'http://127.0.0.1:8001',
         YOUTUBE_CIPHER_PASSWORD: cipherPassword,
+        YOUTUBE_OAUTH_ENABLED: youtubeOauthEnabled ?? settings.YOUTUBE_OAUTH_ENABLED ?? 'false',
+        YOUTUBE_OAUTH_REFRESH_TOKEN: youtubeOauthRefreshToken ?? settings.YOUTUBE_OAUTH_REFRESH_TOKEN ?? '',
     }, 'lavalink');
 
     const info = await waitForReady();

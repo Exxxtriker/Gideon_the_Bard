@@ -12,6 +12,7 @@ const SECRET_ENV_KEYS = [
     'SPOTIFY_CLIENT_SECRET',
     'LAVALINK_PASSWORD',
     'YOUTUBE_CIPHER_PASSWORD',
+    'YOUTUBE_OAUTH_REFRESH_TOKEN',
 ];
 let installed = false;
 const registeredClients = new WeakSet();
