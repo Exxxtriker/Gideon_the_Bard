@@ -12,20 +12,20 @@ Gideon é um bot multitarefa para Discord criado para acompanhar campanhas de RP
 
 ## Recursos principais
 
-- Música e playlists de YouTube, Spotify e SoundCloud em uma fila unificada.
-- Player interativo com pausa, avanço, retorno, loop e volume.
+- Música e playlists de YouTube, Spotify e SoundCloud em uma fila por servidor.
+- Player interativo com pausa, troca de faixa, saltos de 10 segundos, repetição, volume, embaralhamento e Autoplay.
 - Encerramento manual do soundpad com desconexão e remoção automática do painel.
 - Soundboard organizado por categorias para SoundEffects, músicas e trilhas locais.
 - Origem do áudio exibida no soundpad; uploads são agrupados em **Outros**.
 - Rolagem segura de dados e cálculo automático de expressões solitárias no chat.
-- XP, níveis, Renome e moedas concedidos pelas ações realizadas no bot.
+- XP e Renome por atividade, níveis por progressão e moedas por recompensas, como `/daily` e venda de cartas.
 - Perfis, inventários e economia independentes em cada servidor.
 - Mercador com estoque diário aleatório de 1 a 6 unidades por oferta e servidor.
 - Cartas de classes, raças, terrenos, personagens, divindades e magias.
 - Exemplares únicos identificados por número de série, raridade e **Float**.
 - Álbuns, pacotes, combinações, trocas, vendas, descrições e casamento de cartas.
-- Menus e carrosséis centralizados para respostas rápidas.
-- Registro de erros em `logs/log.txt`, com remoção automática de credenciais.
+- Menus e carrosséis para navegar pelo repertório e pela coleção.
+- Registro de erros em `logs/log.txt`, com ocultação dos valores conhecidos das credenciais.
 - Status personalizado rotativo e painel medieval no terminal.
 
 ## Comandos
@@ -34,29 +34,40 @@ Gideon é um bot multitarefa para Discord criado para acompanhar campanhas de RP
 
 | Comando | Função |
 | --- | --- |
-| `/play` | Reproduz uma música, busca ou playlist de YouTube, Spotify ou SoundCloud. |
+| `/play` | Busca pelo nome no YouTube ou adiciona faixas e listas por link de YouTube, Spotify ou SoundCloud. |
 | `/soundpad` | Abre o catálogo de áudios locais por categoria, com trilha e efeitos simultâneos e volumes independentes. |
-| `/uploadaudio` | Adiciona um arquivo ao soundboard; restrito aos donos do bot. |
-| `/ytmp3` | Baixa áudios de até 2 horas e 250 MB do YouTube; restrito aos donos do bot. |
+| `/uploadaudio` | Adiciona um MP3, OGG ou WAV de até 25 MiB ao soundpad. Restrito aos donos do bot. |
+| `/ytmp3` | Baixa áudios de até 2 horas e 250 MiB do YouTube. Restrito aos donos do bot. |
 | `/audiosize` | Mostra o espaço utilizado pelo catálogo local. |
 
-`/play` e `/soundpad` são mutuamente exclusivos em cada servidor: enquanto um player estiver ativo, o outro ficará bloqueado. O bot encerra a sessão e o menu quando a fila fica inativa ou não existem mais usuários no canal de voz.
+`/play` e `/soundpad` são mutuamente exclusivos em cada servidor. O bot encerra a sessão de áudio e fecha o painel após **3 minutos sem reprodução** ou quando o canal de voz fica sem usuários humanos.
 
-A fila do `/play` aceita até 1.000 faixas no total. O histórico do botão anterior conserva as últimas 100 faixas.
+#### Limites do `/play`
 
-O `/play` usa Lavalink 4 com Kazagumo e Shoukaku para enviar música ao Discord. O Gideon prepara a próxima faixa durante a reprodução. Para Spotify, o plugin LavaSrc lê os metadados e procura a gravação equivalente no YouTube. Se ele não conseguir carregar o link ou tocar a faixa, o Gideon usa a busca que prioriza o canal do artista.
+| Origem | Quantidade |
+| --- | --- |
+| Fila do servidor | **Até 1.000 faixas**, incluindo a atual. Se a lista não couber no espaço livre, o pedido é recusado. |
+| Busca pelo nome ou link de vídeo individual do YouTube | **1 faixa** por pedido. |
+| Playlist do YouTube | Até **6 páginas** por padrão, cerca de **600 faixas** quando o YouTube retorna 100 por página. O total depende do que o plugin consegue carregar. [Configuração do Lavalink](https://lavalink.dev/configuration/config/file) |
+| Mix do YouTube | Até **50 faixas** das recomendações retornadas. |
+| Playlist do Spotify | O LavaSrc está configurado para **até 10 páginas**, dentro do limite de **1.000 faixas** da fila. Listas e APIs podem retornar menos. A consulta pública alternativa pode ficar nas primeiras **100 faixas** quando o token de consulta não está disponível. [LavaSrc 4.8.3](https://github.com/topi314/LavaSrc/blob/4.8.3/README.md#configuration) |
+| Playlist ou set do SoundCloud | Adiciona as faixas retornadas pelo Lavalink, dentro do espaço livre na fila. |
 
-As buscas, listas e faixas do `/play` passam pelo Lavalink. A disponibilidade do SoundCloud depende do formato oferecido pela fonte. Se a conexão com o Lavalink cair durante uma sessão, a fila fica em pausa. Use **Continuar** quando o serviço voltar para retomar a faixa do início ou do tempo marcado no link.
+O histórico de **Anterior** guarda até **100 faixas**. O `/play` usa Lavalink 4 com Kazagumo e Shoukaku. A busca por nome compara o título e o artista e tenta o YouTube Music se a busca inicial falhar ou retornar vazia. Links do Spotify usam metadados para procurar uma gravação equivalente no YouTube. Se uma faixa individual do SoundCloud falhar, o bot tenta encontrar no YouTube uma versão com o mesmo título e artista.
+
+O Gideon pode preparar a próxima faixa antes da transição. Após uma queda do Lavalink, o bot tenta retomar a fila perto do ponto da interrupção quando o serviço volta. Pausas manuais são respeitadas.
 
 O `/play` identifica automaticamente vídeos, playlists e Mixes do YouTube:
 
-- Vídeo com tempo marcado: toca somente o vídeo a partir desse ponto, mesmo se o link também contiver `list`. Exemplo: `/play https://youtu.be/VIDEO_ID?t=90` inicia em **1min30s**. Aceita também `t=1m30s`, `start=90`, `#t=90` e `t=0`.
-- Playlist: um link `/playlist?list=...`, ou um vídeo com `list` sem tempo marcado, importa as faixas da playlist em ordem.
-- Mix: um link com `list=RD...` sem tempo marcado importa até **50 faixas** das recomendações retornadas pelo YouTube. O limite evita uma importação sem fim, pois Mixes são dinâmicos.
+- **Vídeo com tempo marcado.** Toca apenas aquele vídeo a partir do ponto indicado, mesmo se o link contiver `list`. Em `/play query:https://youtu.be/GrJmWLtVCVc?t=90`, o tempo inicial é **1min30s**. Aceita também `t=1m30s`, `start=90`, `#t=90` e `t=0`.
+- **Playlist.** Use `/playlist?list=...` ou um link de vídeo com `list` sem tempo marcado. As faixas retornadas entram em ordem.
+- **Mix.** Um link com `list=RD...` sem tempo marcado adiciona as recomendações retornadas pelo YouTube, até o limite de 50 faixas.
 
-Aceita os formatos `youtu.be`, `/watch`, Shorts, `/live`, `/embed` e YouTube Music. Links diretos de playlist mantêm a seleção da playlist.
+Aceita os formatos `youtu.be`, `/watch`, Shorts, `/live`, `/embed` e links do YouTube Music.
 
-No botão **Pergaminho**, navegue pelas páginas e selecione uma música para tocar imediatamente. Ela sai da posição antiga, a faixa interrompida vai para o histórico e as demais continuam na mesma ordem. A seleção toca uma vez antes de retomar o restante, mesmo com o loop de uma faixa ativado.
+O **Salão das Canções** mostra a faixa atual e o estado da fila. O volume vai de **0% a 150%** em passos de 10 pontos. Os botões **−10s** e **+10s** funcionam em faixas que permitem navegar no áudio. O **Autoplay** começa desligado e, quando ativado, busca uma música relacionada ao fim da fila.
+
+No botão **Fila**, abra o **Pergaminho das Baladas** e selecione uma faixa para tocar imediatamente. A faixa interrompida vai para o histórico e as demais mantêm a ordem. Com a repetição de uma faixa ativa, a prioridade toca uma vez antes de seguir a fila.
 
 ### RPG, perfil e economia
 
@@ -95,7 +106,7 @@ O `/roll` e a detecção no chat compartilham o mesmo interpretador de expressõ
 | `2d6daro` / `3d6taro` / `4d6aro` | Dados iniciais iguais geram dados adicionais enquanto o valor se repete. |
 | `4d20c19` | Destaca a faixa crítica a partir de 19. Não combina com manter/descartar. |
 | `Ataque [d20+7] e dano [2d6+3]` | Avalia várias expressões inline em uma única resposta. |
-| `1d20+50%` / `85+50%` | Extensão do Gideon: soma 50% ao subtotal, preservando o comportamento anterior. |
+| `1d20+50%` / `85+50%` | Soma 50% ao subtotal. |
 
 Os dados descartados aparecem riscados; mínimos, máximos e a faixa crítica recebem destaque. Conversas comuns, números soltos e exemplos dentro de código não ativam o bot. Expressões explícitas inválidas no `/roll` recebem uma explicação.
 
@@ -133,7 +144,7 @@ Os pacotes possuem probabilidades próprias por categoria e raridade. Pacotes es
 
 - [Node.js](https://nodejs.org/) 22.12 ou superior.
 - Uma aplicação configurada no [Discord Developer Portal](https://discord.com/developers/applications).
-- Uma instância do MongoDB, local ou no MongoDB Atlas.
+- MongoDB Atlas ou uma instalação MongoDB com suporte a transações. `/pagar`, as trocas de cartas e as compras no mercador usam transações, que exigem um replica set ou um cluster fragmentado. [Documentação do MongoDB](https://www.mongodb.com/docs/manual/core/transactions/)
 - Credenciais da API do Spotify são recomendadas para playlists e metadados completos.
 
 No Developer Portal, habilite o intent **Message Content** para permitir a detecção automática de expressões de dados no chat. Na instalação do app, mantenha os escopos `bot` e `applications.commands`.
@@ -144,10 +155,10 @@ No Developer Portal, habilite o intent **Message Content** para permitir a detec
 # Entre na pasta do projeto
 cd Bot
 
-# Instale as dependências
-npm install
+# Instale as dependências travadas no package-lock.json
+npm ci
 
-# Publique os slash commands globais
+# Depois de configurar o .env, publique os slash commands globais
 npm run deploy:commands
 
 # Inicie o Gideon
@@ -156,7 +167,7 @@ npm start
 
 O processo normal de inicialização não republica os comandos. Execute `npm run deploy:commands` quando adicionar, remover ou modificar a definição de um slash command.
 
-No Windows, depois de instalar as dependências e configurar o `.env`, dê dois cliques em **Iniciar Gideon.vbs** para rodar o bot sem janela de terminal. Consulte `logs/log.txt` para erros do bot e `logs/inicializador.txt` para a saída de erro do processo na inicialização.
+No Windows, dê dois cliques em **Iniciar Gideon.vbs** para rodar o bot sem janela de terminal. O inicializador e `npm start` compartilham a proteção contra duas instâncias na mesma pasta. Se o processo do bot falhar, o supervisor tenta reiniciá-lo com intervalos crescentes. Consulte `logs/log.txt` para erros do bot e `logs/inicializador.txt` para a saída de erro do inicializador sem terminal.
 
 ### Serviço de música
 
@@ -208,7 +219,7 @@ CUSTOM_DNS=true
 | `CUSTOM_DNS` | Não | `true` força DNS público; `false` desativa o fallback de DNS do MongoDB. |
 | `NO_COLOR` | Não | Desativa as cores ANSI do painel do terminal. |
 
-Nunca publique `.env`, tokens, credenciais do MongoDB ou cookies do navegador. Esses arquivos já estão cobertos pelo `.gitignore` do projeto.
+Mantenha o `.env` e os cookies do navegador fora do Git. O `.gitignore` já cobre o `.env` e os arquivos `*cookies*.txt`.
 
 ## Reprodução do YouTube
 
@@ -222,8 +233,12 @@ O `/ytmp3` usa o executável `src/commands/commands-audios/yt-dlp.exe`, o Node.j
 
 | Script | Função |
 | --- | --- |
-| `npm start` | Inicia o bot. |
+| `npm start` | Inicia o bot com supervisão e proteção contra duas instâncias na mesma pasta. |
 | `npm run dev` | Inicia com reinicialização automática pelo Nodemon. |
+| `npm run lavalink:up` | Sobe o Lavalink e o yt-cipher pelo Docker Compose. |
+| `npm run lavalink:down` | Encerra os serviços do Compose. |
+| `npm run lavalink:local` | Inicia o runtime portátil de áudio no Windows. |
+| `npm run lavalink:oauth` | Vincula uma conta ao YouTube pelo código de autorização. |
 | `npm run deploy:commands` | Publica a lista atual de slash commands globais. |
 | `npm run validate` | Valida carregamento, nomes duplicados e estrutura dos comandos. |
 | `npm run lint` | Executa o ESLint no projeto. |
@@ -241,7 +256,8 @@ npm run lint
 - Segredos conhecidos são substituídos por `[SEGREDO_REMOVIDO]` antes da gravação.
 - Se o MongoDB retornar `querySrv ECONNREFUSED`, o bot tenta novamente com DNS público, exceto quando `CUSTOM_DNS=false`.
 - Falhas HTTP 5xx, de rede ou do Gateway durante o login no Discord são repetidas automaticamente.
-- Falhas temporárias de transmissão podem ser recuperadas pelo motor de música; somente erros relevantes devem chegar ao log.
+- Se uma transmissão falhar após começar, o player pode fazer uma tentativa de retomar aquela faixa antes de seguir a fila.
+- O Lavalink está configurado para manter o registro do corpo das requisições desligado. No modo portátil, os logs de serviço ficam em `logs/lavalink.txt` e `logs/yt-cipher.txt`.
 
 ## Estrutura resumida
 
@@ -250,7 +266,7 @@ Bot/
 ├── app.js                       # Inicialização, MongoDB e handlers globais
 ├── config.js                    # Validação das credenciais principais
 ├── slashBuilder.js              # Publicação dos slash commands
-├── scripts/                     # Validação dos comandos
+├── scripts/                     # Supervisão, execução do Lavalink e validação dos comandos
 ├── logs/                        # Registro local de erros
 └── src/
     ├── assets/cards/            # Artes das cartas
@@ -263,4 +279,4 @@ Bot/
 
 ## Licença
 
-Distribuído sob a licença ISC.
+© 2025 Exxxtriker. O código do Gideon é licenciado sob a [GNU GPL versão 3](LICENSE) (`GPL-3.0-only`).
