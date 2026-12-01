@@ -21,7 +21,11 @@ lavalink:
       nico: false
       http: false
       local: false
-    opusEncodingQuality: 10
+    bufferDurationMs: 600
+    frameBufferDurationMs: 6000
+    opusEncodingQuality: 7
+    filters:
+      timescale: false
 
 plugins:
   lavasrc:

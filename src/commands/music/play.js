@@ -251,6 +251,44 @@ function getMatchTokens(value) {
         .filter((token) => token.length > 1 && !ignored.has(token));
 }
 
+const SEARCH_VERSIONS = [
+    'sped up', 'speed up', 'slowed', 'acelerado', 'desacelerado', 'nightcore', 'remix',
+    'cover', 'karaoke', 'instrumental', 'ao vivo', 'live', 'reverb', '8d', '16d',
+    'extended version', 'versao estendida', '1 hour', '1 hora',
+];
+
+function pickTrackForSearch(tracks, query) {
+    const text = normalizeMatchText(query);
+    if (!text) return tracks[0];
+    const tokens = [...new Set(text.split(' '))];
+    const queryIncludes = (phrase) => ` ${text} `.includes(` ${phrase} `);
+    let best = tracks[0];
+    let bestScore = -Infinity;
+    for (const [index, track] of tracks.entries()) {
+        const title = normalizeMatchText(track.info.title);
+        const artist = normalizeMatchText(track.info.author).replace(/ (?:topic|vevo|official)$/, '');
+        const candidateTokens = new Set(`${title} ${artist}`.split(' '));
+        const matchedTokens = tokens.filter((token) => candidateTokens.has(token)).length;
+        let score = 100 * (matchedTokens / tokens.length) - Math.min(index, 12) * 0.75;
+        if (title === text) score += 25;
+        else if (` ${title} `.includes(` ${text} `)) score += 6;
+        if (matchedTokens === tokens.length) {
+            const artistInQuery = artist.length > 1 && artist !== text && queryIncludes(artist);
+            if (artistInQuery) score += 25;
+            if (/\b(?:official audio|audio oficial)\b/.test(title)) score += 8;
+            if (/\b(?:official music video|videoclipe oficial)\b/.test(title)) score += 6;
+            if (title.startsWith(`${text} `)) score += 2;
+        }
+        if (SEARCH_VERSIONS.some((version) => ` ${title} `.includes(` ${version} `) && !queryIncludes(version))) score -= 18;
+        if (track.info.isStream && !queryIncludes('live') && !queryIncludes('ao vivo')) score -= 18;
+        if (score > bestScore) {
+            best = track;
+            bestScore = score;
+        }
+    }
+    return best;
+}
+
 function scoreYouTubeCandidate(candidate, song) {
     const title = normalizeMatchText(song.title);
     const artist = normalizeMatchText(song.uploader);
@@ -602,7 +640,8 @@ async function getLavalinkQueueSongs(client, query, platform, user) {
         throw Object.assign(new Error('O Lavalink não encontrou faixas reproduzíveis para este pedido.'), { code: 'LAVALINK_NO_TRACKS' });
     }
     let selected = tracks;
-    if (search || youtube?.type === 'video') selected = tracks.slice(0, 1);
+    if (search) selected = [pickTrackForSearch(tracks, query)];
+    else if (youtube?.type === 'video') selected = tracks.slice(0, 1);
     if (youtube?.type === 'mix') selected = tracks.slice(0, MAX_YOUTUBE_MIX_SIZE);
     if (selected.length > MAX_MUSIC_QUEUE_SIZE) {
         throw Object.assign(new Error('A fila aceita no máximo 1.000 faixas.'), { code: 'MUSIC_QUEUE_FULL' });

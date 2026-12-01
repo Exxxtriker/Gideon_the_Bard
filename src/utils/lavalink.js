@@ -11,7 +11,10 @@ const DEFAULT_PASSWORD = 'gideon-local';
 const START_TIMEOUT_MS = 18_000;
 const TRACK_DRAIN_TIMEOUT_MS = 7_000;
 const EARLY_END_TOLERANCE_MS = 3_000;
+const SEARCH_CACHE_TTL_MS = 45_000;
+const MAX_CACHED_SEARCHES = 128;
 const managers = new WeakMap();
+const searchesByNode = new WeakMap();
 
 function startManagedLavalink() {
     if (process.env.GIDEON_LAVALINK_AUTOSTART === 'false') return null;
@@ -88,11 +91,42 @@ function getLavalink(client) {
     return { manager, node };
 }
 
+async function resolveLavalinkIdentifier(node, identifier) {
+    if (!/^(?:yt|ytm)search:/i.test(identifier)) return node.rest.resolve(identifier);
+    if (!searchesByNode.has(node)) searchesByNode.set(node, { results: new Map(), pending: new Map() });
+    const { results, pending } = searchesByNode.get(node);
+    const key = identifier.normalize('NFC').toLowerCase();
+    const cached = results.get(key);
+    if (cached) {
+        results.delete(key);
+        if (cached.expiresAt > Date.now()) {
+            results.set(key, cached);
+            return cached.result;
+        }
+    }
+    if (pending.has(key)) return pending.get(key);
+
+    const resolution = (async () => {
+        const result = await node.rest.resolve(identifier);
+        if (result?.loadType === 'track' || (result?.loadType === 'search' && result.data.length)) {
+            results.set(key, { result, expiresAt: Date.now() + SEARCH_CACHE_TTL_MS });
+            if (results.size > MAX_CACHED_SEARCHES) results.delete(results.keys().next().value);
+        }
+        return result;
+    })();
+    pending.set(key, resolution);
+    try {
+        return await resolution;
+    } finally {
+        pending.delete(key);
+    }
+}
+
 async function loadLavalinkTracks(client, identifier) {
     const { node } = getLavalink(client);
     let result;
     try {
-        result = await node.rest.resolve(identifier);
+        result = await resolveLavalinkIdentifier(node, identifier);
     } catch (error) {
         throw unavailable(error);
     }
