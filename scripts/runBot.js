@@ -16,11 +16,16 @@ let shutdownTimer;
 let stopping = false;
 
 function launch() {
-    if (stopping) return;
+    if (stopping) {
+        lock.close();
+        return;
+    }
     const startedAt = Date.now();
-    child = fork(path.join(root, 'app.js'), [], { cwd: root, windowsHide: true });
-    child.once('error', (error) => console.error(`Falha ao executar o Gideon (${error.code ?? 'erro de processo'}).`));
-    child.once('close', (code) => {
+    const app = fork(path.join(root, 'app.js'), [], { cwd: root, windowsHide: true });
+    child = app;
+    const onError = (error) => console.error(`Falha ao executar o Gideon (${error.code ?? 'erro de processo'}).`);
+    const finish = (code) => {
+        if (child !== app) return;
         child = null;
         clearTimeout(shutdownTimer);
         if (stopping || code === 0) {
@@ -31,6 +36,11 @@ function launch() {
         console.error(`Gideon encerrou. Reiniciando em ${delay / 1_000}s.`);
         restartTimer = setTimeout(launch, delay);
         delay = Math.min(delay * 2, 60_000);
+    };
+    app.once('exit', finish);
+    app.on('error', (error) => {
+        onError(error);
+        if (!app.pid) finish(1);
     });
 }
 
@@ -39,10 +49,13 @@ function stop() {
     stopping = true;
     clearTimeout(restartTimer);
     if (!child) {
-        lock.close();
+        if (lock.listening) lock.close();
         return;
     }
-    shutdownTimer = setTimeout(() => child?.kill(), 20_000);
+    shutdownTimer = setTimeout(() => {
+        console.error('O Gideon excedeu o tempo de encerramento. Finalizando o processo do bot.');
+        child?.kill();
+    }, 60_000);
     if (child.connected) child.disconnect();
 }
 
@@ -54,6 +67,6 @@ lock.once('error', (error) => {
     console.error(`Falha ao reservar a porta local de supervisão (${error.code}).`);
     process.exitCode = 1;
 });
-process.once('SIGINT', stop);
-process.once('SIGTERM', stop);
+process.on('SIGINT', stop);
+process.on('SIGTERM', stop);
 lock.listen({ host: '127.0.0.1', port, exclusive: true }, launch);

@@ -24,12 +24,24 @@ function startManagedLavalink() {
     const env = { ...process.env };
     for (const name of ['TOKEN', 'MONGO_URI']) delete env[name];
     const child = fork(path.join(root, 'scripts', 'runLavalinkLocal.js'), ['--auto'], {
-        cwd: root, env, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
+        cwd: root,
+        env,
+        windowsHide: true,
+        detached: process.platform === 'win32',
+        stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
     });
     child.stderr.setEncoding('utf8');
     child.stderr.on('data', (message) => console.error(`[Lavalink] ${message.trim()}`));
     child.on('error', (error) => console.error('[Lavalink] Falha no gerenciador:', error));
     return child;
+}
+
+function stopManagedLavalink(service) {
+    if (!service?.pid || service.exitCode !== null || service.signalCode !== null) return Promise.resolve();
+    return new Promise((resolve) => {
+        service.once('exit', resolve);
+        if (service.connected) service.disconnect();
+    });
 }
 
 function unavailable(cause) {
@@ -421,6 +433,7 @@ module.exports = {
     initLavalink,
     closeLavalink,
     startManagedLavalink,
+    stopManagedLavalink,
     getLavalink,
     loadLavalinkTracks,
     createLavalinkPlayer,

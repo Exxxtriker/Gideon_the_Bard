@@ -2,6 +2,7 @@
 const {
     joinVoiceChannel, createAudioPlayer, createAudioResource, AudioPlayerStatus, NoSubscriberBehavior, StreamType,
 } = require('@discordjs/voice');
+const { createHash } = require('node:crypto');
 const path = require('path');
 const fs = require('fs');
 const { safelyDestroyVoiceConnection } = require('../utils/voiceConnection');
@@ -28,14 +29,15 @@ class AudioPlayerManager {
         this.backgroundAudioName = null;
         this.effectAudioName = null;
         this.volumes = { background: 0.7, effect: 1.0 };
-        this.playbackLayer = 'background';
-        this.layerOverridden = false;
         this.loopEnabled = false;
 
-        this.updateMessage = null; // função para atualizar embed e componentes
+        this.updateMessage = null;
         this.sentMessage = null; // mensagem enviada para editar
 
-        this.currentPage = 1; // paginação
+        this.catalogPositions = {
+            background: { category: undefined, page: 1 },
+            effect: { category: undefined, page: 1 },
+        };
         this.itemsPerPage = 25; // áudios por página
 
         // Lista de áudios
@@ -92,22 +94,24 @@ class AudioPlayerManager {
     }
 
     // ----------------- Paginação e Reload -----------------
-    getTotalPages() {
-        return Math.ceil(this.getSelectedEntries().length / this.itemsPerPage) || 1;
+    getTotalPages(layer) {
+        const { category } = this.catalogPositions[layer];
+        return Math.ceil((this.audioCatalog.get(category)?.length || 0) / this.itemsPerPage) || 1;
     }
 
-    getAudioPage() {
-        const start = (this.currentPage - 1) * this.itemsPerPage;
-        const end = start + this.itemsPerPage;
-        return this.getSelectedEntries().slice(start, end);
+    getAudioPage(layer) {
+        const { category, page } = this.catalogPositions[layer];
+        const start = (page - 1) * this.itemsPerPage;
+        return (this.audioCatalog.get(category) || []).slice(start, start + this.itemsPerPage);
+    }
+
+    moveAudioPage(layer, offset) {
+        const position = this.catalogPositions[layer];
+        position.page = Math.max(1, Math.min(position.page + offset, this.getTotalPages(layer)));
     }
 
     getCategories() {
         return [...this.audioCatalog.keys()];
-    }
-
-    getSelectedEntries() {
-        return this.audioCatalog.get(this.selectedCategory) || [];
     }
 
     getAudioCount() {
@@ -125,19 +129,15 @@ class AudioPlayerManager {
         return labels[this.player?.state?.status] || 'Aguardando uma escolha';
     }
 
-    selectCategory(category) {
-        if (!this.audioCatalog.has(category)) return false;
-        this.selectedCategory = category;
-        this.currentPage = 1;
-        this.playbackLayer = BACKGROUND_CATEGORIES.has(category) ? 'background' : 'effect';
-        this.layerOverridden = false;
-        return true;
+    isPaused() {
+        const { status } = this.player.state;
+        return status === AudioPlayerStatus.Paused || status === AudioPlayerStatus.AutoPaused;
     }
 
-    togglePlaybackLayer() {
-        this.playbackLayer = this.playbackLayer === 'background' ? 'effect' : 'background';
-        this.layerOverridden = true;
-        return this.playbackLayer;
+    selectCategory(layer, category) {
+        if (!this.audioCatalog.has(category)) return false;
+        this.catalogPositions[layer] = { category, page: 1 };
+        return true;
     }
 
     getDisplayName(audioName) {
@@ -154,8 +154,6 @@ class AudioPlayerManager {
 
     reloadAudioList() {
         const previousAudioNames = new Set(this.audioNames || []);
-        const previousCategory = this.selectedCategory;
-        const previousPage = this.currentPage || 1;
         const files = fs.readdirSync(this.audioFolder, { withFileTypes: true })
             .filter((entry) => entry.isFile()
                 && this.supportedExtensions.includes(path.extname(entry.name).toLowerCase()))
@@ -163,14 +161,23 @@ class AudioPlayerManager {
         this.audioNames = [...new Set(files.map((file) => path.basename(file, path.extname(file))))];
         this.audioCatalog = buildAudioCatalog(this.audioNames);
         this.audioMetadata = loadAudioMetadata(this.audioFolder);
-        const categoryPreserved = this.audioCatalog.has(previousCategory);
-        this.selectedCategory = categoryPreserved ? previousCategory : this.getCategories()[0];
-        if (!this.layerOverridden) {
-            this.playbackLayer = BACKGROUND_CATEGORIES.has(this.selectedCategory) ? 'background' : 'effect';
+        this.audioNamesById = new Map();
+        for (const entries of this.audioCatalog.values()) {
+            for (const entry of entries) {
+                entry.id = createHash('sha256').update(entry.audioName).digest('base64url');
+                this.audioNamesById.set(entry.id, entry.audioName);
+            }
         }
-        this.currentPage = categoryPreserved
-            ? Math.min(Math.max(previousPage, 1), this.getTotalPages())
-            : 1;
+        const categories = this.getCategories();
+        for (const [layer, position] of Object.entries(this.catalogPositions)) {
+            if (this.audioCatalog.has(position.category)) {
+                position.page = Math.min(position.page, this.getTotalPages(layer));
+            } else {
+                const preferred = categories.find((category) => BACKGROUND_CATEGORIES.has(category) === (layer === 'background'));
+                position.category = preferred ?? categories[0];
+                position.page = 1;
+            }
+        }
         this.lastReloadAt = Date.now();
 
         const currentAudioNames = new Set(this.audioNames);
@@ -213,11 +220,10 @@ class AudioPlayerManager {
         this.sentMessage = message;
     }
 
-    playAudio(audioName, layer = this.playbackLayer) {
+    playAudio(audioId, layer) {
+        const audioName = this.audioNamesById.get(audioId);
         if (this.destroyed || !this.audioNames.includes(audioName)) return false;
-        const audioPath = this.supportedExtensions
-            .map((ext) => path.join(this.audioFolder, audioName + ext))
-            .find((p) => fs.existsSync(p));
+        const audioPath = this.getAudioPath(audioName);
         if (!audioPath) return false;
 
         this.playResource(audioPath, audioName, layer);
@@ -263,7 +269,7 @@ class AudioPlayerManager {
             .find((filePath) => fs.existsSync(filePath));
     }
 
-    playResource(audioPath, audioName, layer = this.playbackLayer) {
+    playResource(audioPath, audioName, layer) {
         if (this.destroyed) return;
         const firstLayer = !this.mixer || this.mixer.finished;
         const mixer = firstLayer ? this.createMixer() : this.mixer;

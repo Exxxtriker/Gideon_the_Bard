@@ -18,7 +18,9 @@ const { stopActivityRotation } = require('./src/events/botOn');
 const { configureDnsResolver, PUBLIC_DNS_SERVERS } = require('./src/utils/dnsResolver');
 const { loginWithRetry } = require('./src/utils/discordLogin');
 const { guildQueues, stopCustomQueue, recoverLavalinkQueues } = require('./src/commands/music/play');
-const { closeLavalink, initLavalink, startManagedLavalink } = require('./src/utils/lavalink');
+const {
+    closeLavalink, initLavalink, startManagedLavalink, stopManagedLavalink,
+} = require('./src/utils/lavalink');
 const activePlayers = require('./src/handlers/activePlayers');
 const { trackVoiceXp } = require('./src/utils/voiceXp');
 /* eslint-enable import/order */
@@ -103,18 +105,30 @@ async function shutdown() {
             console.error('Erro ao encerrar soundpad:', error);
         }
     }
-    const results = await Promise.allSettled([...guildQueues.keys()].map(stopCustomQueue));
-    results.forEach((result) => {
+    let queueShutdownTimer;
+    const gracePeriod = new Promise((resolve) => {
+        queueShutdownTimer = setTimeout(() => resolve(null), 8_000);
+    });
+    const results = await Promise.race([
+        Promise.allSettled([...guildQueues.keys()].map(stopCustomQueue)), gracePeriod,
+    ]);
+    clearTimeout(queueShutdownTimer);
+    if (!results) console.error('O encerramento das filas de música excedeu o tempo de espera.');
+    results?.forEach((result) => {
         if (result.status === 'rejected') console.error('Erro ao encerrar fila de música:', result.reason);
     });
     try {
         closeLavalink(client);
-        if (audioService?.connected) audioService.disconnect();
+    } catch (error) {
+        console.error('Erro ao encerrar a conexão com o Lavalink:', error);
+    }
+    const audioServiceStopped = stopManagedLavalink(audioService);
+    try {
         await client.destroy();
     } catch (error) {
         console.error('Erro ao encerrar o cliente Discord:', error);
     }
-    await voiceXpStopped;
+    await Promise.all([voiceXpStopped, audioServiceStopped]);
     await mongoose.disconnect().catch((error) => console.error('Erro ao desconectar MongoDB:', error));
 }
 
@@ -165,8 +179,8 @@ async function start() {
     }
 }
 
-process.once('SIGINT', shutdown);
-process.once('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
 if (process.connected) process.once('disconnect', shutdown);
 
 start();

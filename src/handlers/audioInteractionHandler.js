@@ -1,6 +1,12 @@
 const activePlayers = require('./activePlayers');
 
-const AUDIO_MENU_IDS = new Set(['soundpad_category', 'soundpad_select']);
+const AUDIO_MENUS = new Map([
+    ['soundpad_category_background', { layer: 'background', category: true }],
+    ['soundpad_category_effect', { layer: 'effect', category: true }],
+    ['soundpad_select_background', { layer: 'background' }],
+    ['soundpad_select_effect', { layer: 'effect' }],
+]);
+const AUDIO_MENU_IDS = new Set(AUDIO_MENUS.keys());
 const AUDIO_BUTTONS = new Set([
     'soundpad_resume',
     'soundpad_pause',
@@ -12,9 +18,10 @@ const AUDIO_BUTTONS = new Set([
     'soundpad_background_down',
     'soundpad_effect_up',
     'soundpad_effect_down',
-    'soundpad_layer',
-    'soundpad_next',
-    'soundpad_previous',
+    'soundpad_next_background',
+    'soundpad_previous_background',
+    'soundpad_next_effect',
+    'soundpad_previous_effect',
     'soundpad_reload',
 ]);
 const EXPECTED_DISCORD_ERRORS = new Set([10008, 10062, 40060]);
@@ -44,20 +51,16 @@ async function safelyDeferUpdate(interaction) {
     }
 }
 
-async function updateSoundpad(interaction, playerManager, isAudioMenu) {
+async function updateSoundpad(interaction, playerManager, menu) {
     let feedback;
 
-    if (isAudioMenu) {
-        if (interaction.customId === 'soundpad_category') {
-            if (!playerManager.selectCategory(interaction.values[0])) {
-                throw new Error('Essa categoria não está mais disponível. Recarregue o soundpad.');
-            }
-        } else {
-            const selectedIndex = Number.parseInt(interaction.values[0], 10);
-            const selectedAudio = playerManager.getAudioPage()[selectedIndex];
-            if (!selectedAudio || !playerManager.playAudio(selectedAudio.audioName)) {
-                throw new Error('Esse áudio não está mais disponível. Recarregue o soundpad.');
-            }
+    if (menu) {
+        const [value] = interaction.values;
+        if (menu.category && !playerManager.selectCategory(menu.layer, value)) {
+            throw new Error('Essa categoria não está mais disponível. Recarregue o soundpad.');
+        }
+        if (!menu.category && !playerManager.playAudio(value, menu.layer)) {
+            throw new Error('Esse áudio não está mais disponível. Recarregue o soundpad.');
         }
         await playerManager.updateMessage?.();
         return;
@@ -97,17 +100,17 @@ async function updateSoundpad(interaction, playerManager, isAudioMenu) {
     case 'soundpad_effect_down':
         playerManager.setVolume('effect', playerManager.volumes.effect - 0.1);
         break;
-    case 'soundpad_layer':
-        playerManager.togglePlaybackLayer();
+    case 'soundpad_next_background':
+        playerManager.moveAudioPage('background', 1);
         break;
-    case 'soundpad_next':
-        playerManager.currentPage = Math.min(
-            playerManager.currentPage + 1,
-            playerManager.getTotalPages(),
-        );
+    case 'soundpad_previous_background':
+        playerManager.moveAudioPage('background', -1);
         break;
-    case 'soundpad_previous':
-        playerManager.currentPage = Math.max(playerManager.currentPage - 1, 1);
+    case 'soundpad_next_effect':
+        playerManager.moveAudioPage('effect', 1);
+        break;
+    case 'soundpad_previous_effect':
+        playerManager.moveAudioPage('effect', -1);
         break;
     case 'soundpad_reload':
         {
@@ -134,10 +137,9 @@ async function updateSoundpad(interaction, playerManager, isAudioMenu) {
 }
 
 async function audioInteractionHandler(interaction) {
-    const isAudioMenu = interaction.isStringSelectMenu()
-        && AUDIO_MENU_IDS.has(interaction.customId);
+    const menu = interaction.isStringSelectMenu() && AUDIO_MENUS.get(interaction.customId);
     const isAudioButton = interaction.isButton() && AUDIO_BUTTONS.has(interaction.customId);
-    if (!isAudioMenu && !isAudioButton) return;
+    if (!menu && !isAudioButton) return;
     if (!interaction.inGuild()) return;
 
     const playerManager = activePlayers.get(interaction.guildId);
@@ -164,7 +166,7 @@ async function audioInteractionHandler(interaction) {
         await playerManager.enqueueControl(() => updateSoundpad(
             interaction,
             playerManager,
-            isAudioMenu,
+            menu,
         ));
     } catch (error) {
         if (isExpectedInteractionError(error)) return;

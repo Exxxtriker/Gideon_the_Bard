@@ -10,7 +10,9 @@ async function tryStartDocker({
     root, signal, waitForReady, platform = process.platform, run = exec,
 }) {
     const context = platform === 'win32' ? 'desktop-linux' : 'default';
-    const docker = (args, timeout = 6_000) => run('docker', args, { cwd: root, windowsHide: true, timeout });
+    const docker = (args, timeout = 6_000, cancellation = signal) => run('docker', args, {
+        cwd: root, windowsHide: true, timeout, signal: cancellation ?? undefined,
+    });
     const info = ['--context', context, 'info', '--format', '{{.OSType}}'];
     let engine;
     try {
@@ -31,7 +33,7 @@ async function tryStartDocker({
     const base = [
         '--context', context, 'compose', '--project-directory', root, '-f', path.join(root, 'compose.yaml'),
     ];
-    const compose = (args, timeout) => docker([...base, ...args], timeout);
+    const compose = (args, timeout, cancellation) => docker([...base, ...args], timeout, cancellation);
     const status = await compose(['ps', '--status', 'running', '--services']);
     if (signal.aborted) return null;
     const running = new Set(status.stdout.trim().split(/\r?\n/));
@@ -46,7 +48,7 @@ async function tryStartDocker({
     }
     const owned = SERVICES.filter((service) => !running.has(service));
     const stop = async () => {
-        if (owned.length) await compose(['stop', '--timeout', '8', ...owned], 22_000);
+        if (owned.length) await compose(['stop', '--timeout', '8', ...owned], 22_000, null);
     };
 
     try {

@@ -13,6 +13,7 @@ const children = [];
 const automatic = process.argv.includes('--auto');
 const shutdown = new AbortController();
 let dockerService;
+let startup;
 let stopping = false;
 
 async function releaseDocker() {
@@ -31,8 +32,12 @@ function stop(code = 0) {
     stopping = true;
     process.exitCode = code;
     shutdown.abort();
-    children.forEach((child) => child.kill());
-    releaseDocker().finally(() => process.channel?.unref());
+    for (const { child } of children) {
+        if (child.pid && child.exitCode === null && child.signalCode === null) child.kill();
+    }
+    Promise.all([startup, ...children.map(({ closed }) => closed)])
+        .then(releaseDocker)
+        .finally(() => process.channel?.unref());
 }
 
 function startProcess(file, args, env, label) {
@@ -41,7 +46,8 @@ function startProcess(file, args, env, label) {
         const child = spawn(file, args, {
             cwd: runtime, env, windowsHide: true, stdio: ['ignore', log, log],
         });
-        children.push(child);
+        const closed = new Promise((resolve) => { child.once('close', resolve); });
+        children.push({ child, closed });
         child.on('error', (error) => {
             if (!stopping) console.error(`${label}: ${error.message}`);
             stop(1);
@@ -66,7 +72,10 @@ async function main() {
     const password = process.env.LAVALINK_PASSWORD || settings.LAVALINK_PASSWORD || 'gideon-local';
     const cipherPassword = randomUUID();
     const headers = { Authorization: password };
-    const probe = () => fetch(new URL('/v4/info', url), { headers, signal: AbortSignal.timeout(1_500) });
+    const probe = () => fetch(new URL('/v4/info', url), {
+        headers,
+        signal: AbortSignal.any([shutdown.signal, AbortSignal.timeout(1_500)]),
+    });
     const existing = await probe().catch(() => null);
     if (existing) {
         await existing.body?.cancel();
@@ -97,10 +106,7 @@ async function main() {
             if (error.existingDockerService) throw error;
             if (!stopping) console.error('Falha ao iniciar o Lavalink no Docker:', error.message);
         }
-        if (stopping) {
-            await releaseDocker();
-            return;
-        }
+        if (stopping) return;
         if (dockerService) {
             if (!dockerService.stop) process.channel?.unref();
             return;
@@ -150,13 +156,13 @@ async function main() {
     if (info) console.log(`Lavalink ${info.version.semver} pronto em ${url.origin}.`);
 }
 
-process.once('SIGINT', () => stop());
-process.once('SIGTERM', () => stop());
+process.on('SIGINT', () => stop());
+process.on('SIGTERM', () => stop());
 if (process.connected) {
     process.once('disconnect', () => stop());
     if (!automatic) process.channel.unref();
 }
-main().catch((error) => {
+startup = main().catch((error) => {
     if (!stopping) console.error(error.message);
     stop(1);
 });
