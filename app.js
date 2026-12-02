@@ -20,6 +20,7 @@ const { loginWithRetry } = require('./src/utils/discordLogin');
 const { guildQueues, stopCustomQueue, recoverLavalinkQueues } = require('./src/commands/music/play');
 const { closeLavalink, initLavalink, startManagedLavalink } = require('./src/utils/lavalink');
 const activePlayers = require('./src/handlers/activePlayers');
+const { trackVoiceXp } = require('./src/utils/voiceXp');
 /* eslint-enable import/order */
 
 const MONGO_OPTIONS = { serverSelectionTimeoutMS: 10_000 };
@@ -41,6 +42,7 @@ const client = new Client({
     ],
 });
 
+const stopVoiceXp = trackVoiceXp(client);
 require('./src/handlers/eventsHandler')(client);
 require('./src/handlers/commandsHandler')(client);
 
@@ -93,6 +95,7 @@ async function shutdown() {
     startupAbortController.abort();
     clearTimeout(audioRestartTimer);
     stopActivityRotation(client);
+    const voiceXpStopped = stopVoiceXp();
     for (const manager of activePlayers.values()) {
         try {
             manager.destroy?.({ deleteMessage: true });
@@ -111,6 +114,7 @@ async function shutdown() {
     } catch (error) {
         console.error('Erro ao encerrar o cliente Discord:', error);
     }
+    await voiceXpStopped;
     await mongoose.disconnect().catch((error) => console.error('Erro ao desconectar MongoDB:', error));
 }
 

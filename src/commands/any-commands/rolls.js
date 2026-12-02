@@ -12,12 +12,16 @@ module.exports = {
 
     async execute(interaction) {
         let response;
+        let xpSource = false;
         try {
-            response = { content: engine.rollExpression(interaction.options.getString('expressao')), allowedMentions: { parse: [] } };
+            const result = engine.rollMessage(interaction.options.getString('expressao'));
+            response = { content: result.content, allowedMentions: { parse: [] } };
+            xpSource = result.draws > 0 ? 'dice' : 'command';
         } catch (error) {
             response = { content: `❌ ${error.message}`, flags: 64, allowedMentions: { parse: [] } };
         }
         await interaction.reply(response);
+        return xpSource;
     },
     ...engine,
     calculateExpression: engine.rollExpression,

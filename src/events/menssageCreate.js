@@ -1,16 +1,19 @@
 const { Events } = require('discord.js');
 const { addInteraction, checkEmblems } = require('../utils/profileManager');
-const { isDiceExpression, rollChatExpression } = require('../commands/any-commands/rolls');
+const { isDiceExpression, rollMessage } = require('../commands/any-commands/rolls');
 
 module.exports = {
     name: Events.MessageCreate,
     async execute(message) {
-        if (message.author.bot) return;
+        if (message.author.bot || message.webhookId) return;
+        let source = 'message';
 
         if (isDiceExpression(message.content)) {
             try {
+                const result = rollMessage(message.content, undefined, { chat: true });
+                source = result.draws > 0 ? 'dice' : 'message';
                 await message.reply({
-                    content: rollChatExpression(message.content),
+                    content: result.content,
                     allowedMentions: { repliedUser: false, parse: [] },
                     failIfNotExists: false,
                 });
@@ -20,13 +23,16 @@ module.exports = {
                     allowedMentions: { repliedUser: false, parse: [] },
                     failIfNotExists: false,
                 }).catch(() => {});
+                source = 'renown';
             }
         }
 
         if (!message.guildId) return;
+        if (!message.content.trim() && !message.attachments?.size) source = 'renown';
 
         try {
-            const profile = await addInteraction(message.guildId, message.author.id, message.author.username);
+            const profile = await addInteraction(message.guildId, message.author.id, message.author.username, source);
+            if (!profile) return;
             const { newEmblems, newRewards } = await checkEmblems(profile);
 
             if (newEmblems.length > 0 || newRewards.length > 0) {

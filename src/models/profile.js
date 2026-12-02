@@ -72,6 +72,13 @@ const profileSchema = new mongoose.Schema({
             type: String, default: '⚔️', trim: true, maxlength: 8,
         },
     },
+    xpActivity: {
+        commandAt: Date,
+        messageAt: Date,
+        diceAt: Date,
+        voiceDay: String,
+        voiceMinutes: Number,
+    },
     lastDaily: { type: Date, default: null },
     lastInteraction: { type: Date, default: null },
 }, { timestamps: true });

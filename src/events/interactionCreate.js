@@ -18,11 +18,11 @@ module.exports = {
         const { user } = interaction;
         const { guildId } = interaction;
 
-        const grantProgress = async (checkUnlocks) => {
-            if (!guildId) return { newEmblems: [], newRewards: [] };
+        const grantProgress = async (checkUnlocks, source = 'command') => {
+            if (!guildId || user.bot) return { newEmblems: [], newRewards: [] };
             try {
-                const profile = await dependencies.addInteraction(guildId, user.id, user.username);
-                return checkUnlocks
+                const profile = await dependencies.addInteraction(guildId, user.id, user.username, source);
+                return profile && checkUnlocks
                     ? await dependencies.checkEmblems(profile)
                     : { newEmblems: [], newRewards: [] };
             } catch (profileErr) {
@@ -32,13 +32,14 @@ module.exports = {
         };
 
         if (!interaction.isChatInputCommand()) {
-            await grantProgress(false);
+            const earnsXp = interaction.isMessageComponent?.() || interaction.isModalSubmit?.();
+            await grantProgress(false, earnsXp ? 'command' : 'renown');
             return;
         }
 
         const command = interaction.client.commands.get(interaction.commandName);
         if (!command) {
-            await grantProgress(false);
+            await grantProgress(false, 'renown');
             return;
         }
 
@@ -55,7 +56,11 @@ module.exports = {
         }
 
         try {
-            await command.execute(interaction);
+            const xpSource = await command.execute(interaction);
+            if (!awardBeforeCommand) {
+                const source = xpSource === 'dice' ? 'dice' : 'command';
+                unlocks = await grantProgress(true, xpSource === false ? 'renown' : source);
+            }
         } catch (err) {
             console.error('Erro ao processar interação:', err);
             try {
@@ -72,8 +77,7 @@ module.exports = {
             } catch (replyErr) {
                 console.error('Erro ao tentar responder após falha:', replyErr);
             }
-        } finally {
-            if (!awardBeforeCommand) unlocks = await grantProgress(true);
+            if (!awardBeforeCommand) unlocks = await grantProgress(true, 'renown');
         }
 
         const { newEmblems, newRewards } = unlocks;

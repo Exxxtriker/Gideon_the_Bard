@@ -1,9 +1,27 @@
 const Profile = require('../models/profile');
 const { migrateLegacyCardInstances } = require('./cardCatalog');
 
-const XP_PER_ACTION = 1;
-const POINTS_PER_ACTION = 2;
+const XP_SOURCES = {
+    command: { xp: 1, points: 2, cooldownMs: 15_000 },
+    message: { xp: 2, points: 2, cooldownMs: 60_000 },
+    dice: { xp: 3, points: 2, cooldownMs: 45_000 },
+    voice: { xp: 6, points: 0 },
+};
+const XP_VOICE_INTERVAL_MINUTES = 5;
+const XP_VOICE_DAILY_MINUTES = 60;
 const progressUpdateQueues = new Map();
+const sourceCooldowns = new Map();
+const saoPauloDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', dateStyle: 'short' });
+
+function xpDayKey(date = new Date()) {
+    return saoPauloDay.format(date);
+}
+
+function rememberCooldown(key, until) {
+    sourceCooldowns.delete(key);
+    sourceCooldowns.set(key, until);
+    if (sourceCooldowns.size > 10_000) sourceCooldowns.delete(sourceCooldowns.keys().next().value);
+}
 
 function calculateRank(level) {
     if (level >= 90) return 'Ancião';
@@ -14,30 +32,79 @@ function calculateRank(level) {
     return 'Novato';
 }
 
-async function updateProgress(guildId, userId, username) {
+async function updateProgress(guildId, userId, username, source) {
+    const identity = { guildId, userId };
     const now = new Date();
-    const profile = await Profile.findOneAndUpdate(
-        { guildId, userId },
+    const awardRenown = () => Profile.findOneAndUpdate(
+        identity,
         {
-            $inc: { points: POINTS_PER_ACTION, xp: XP_PER_ACTION },
-            $set: { lastInteraction: now, username },
-            $setOnInsert: { guildId, userId },
+            $inc: { points: 2 },
+            $set: { username, lastInteraction: now },
+            $setOnInsert: identity,
         },
         { new: true, upsert: true, setDefaultsOnInsert: true },
-    );
+    ).select('guildId userId level points emblems');
+    if (source === 'renown') return awardRenown();
 
-    let leveledUp = false;
-    while (profile.xp >= profile.level * 100) {
-        profile.xp -= profile.level * 100;
-        profile.level += 1;
-        leveledUp = true;
-    }
+    const rule = XP_SOURCES[source];
+    const cooldownKey = [guildId, userId, source].join(':');
+    if (rule.cooldownMs && sourceCooldowns.get(cooldownKey) > now.getTime()) return awardRenown();
 
-    if (leveledUp) {
-        profile.rank = calculateRank(profile.level);
-        await profile.save();
+    const findProgress = () => Profile.findOne(identity).select('level xp xpActivity');
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+        let profile = await findProgress(); // eslint-disable-line no-await-in-loop
+        if (!profile) {
+            try {
+                await Profile.updateOne( // eslint-disable-line no-await-in-loop
+                    identity,
+                    { $setOnInsert: { ...identity, username } },
+                    { upsert: true, setDefaultsOnInsert: true },
+                );
+            } catch (error) {
+                if (error.code !== 11000) throw error;
+            }
+            profile = await findProgress(); // eslint-disable-line no-await-in-loop
+            if (!profile) return null;
+        }
+
+        const changes = { username, lastInteraction: now };
+        if (source === 'voice') {
+            const day = xpDayKey(now);
+            const minutes = profile.xpActivity?.voiceDay === day ? profile.xpActivity.voiceMinutes || 0 : 0;
+            if (minutes >= XP_VOICE_DAILY_MINUTES) return null;
+            changes['xpActivity.voiceDay'] = day;
+            changes['xpActivity.voiceMinutes'] = minutes + XP_VOICE_INTERVAL_MINUTES;
+        } else {
+            const timestampField = `${source}At`;
+            const lastAward = profile.xpActivity?.[timestampField];
+            const availableAt = Number(lastAward) + rule.cooldownMs;
+            if (lastAward && availableAt > now.getTime()) {
+                rememberCooldown(cooldownKey, availableAt);
+                return awardRenown();
+            }
+            changes[`xpActivity.${timestampField}`] = now;
+        }
+
+        let { level, xp } = profile;
+        xp += rule.xp;
+        while (xp >= level * 100) {
+            xp -= level * 100;
+            level += 1;
+        }
+        Object.assign(changes, { level, xp });
+        if (level !== profile.level) changes.rank = calculateRank(level);
+
+        const updated = await Profile.findOneAndUpdate( // eslint-disable-line no-await-in-loop
+            { _id: profile.id, level: profile.level, xp: profile.xp },
+            { $set: changes, $inc: { points: rule.points } },
+            { new: true },
+        ).select('guildId userId level points emblems');
+        if (updated) {
+            if (rule.cooldownMs) rememberCooldown(cooldownKey, now.getTime() + rule.cooldownMs);
+            return updated;
+        }
     }
-    return profile;
+    throw new Error('O perfil mudou durante a atualização de XP.');
 }
 
 async function withProfileLock(guildId, userId, operation) {
@@ -52,8 +119,8 @@ async function withProfileLock(guildId, userId, operation) {
     }
 }
 
-async function addInteraction(guildId, userId, username) {
-    return withProfileLock(guildId, userId, () => updateProgress(guildId, userId, username));
+async function addInteraction(guildId, userId, username, source = 'command') {
+    return withProfileLock(guildId, userId, () => updateProgress(guildId, userId, username, source));
 }
 
 // Verifica emblemas e desbloqueia recompensas
@@ -124,4 +191,6 @@ module.exports = {
     checkEmblems,
     getProfile,
     withProfileLock,
+    xpDayKey,
+    XP_VOICE_INTERVAL_MINUTES,
 };
