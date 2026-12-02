@@ -11,7 +11,11 @@ const { buildAudioCatalog, parseAudioName } = require('../utils/audioCatalog');
 const { loadAudioMetadata } = require('../utils/audioMetadata');
 const { SoundpadMixer } = require('../utils/soundpadMixer');
 
-const BACKGROUND_CATEGORIES = new Set(['Trilhas Sonoras', 'Ambientes', 'Músicas']);
+const LAYER_CATEGORIES = {
+    background: new Set(['Trilhas Sonoras', 'Músicas']),
+    effect: new Set(['SoundEffects']),
+};
+const SOUNDPAD_CATEGORIES = new Set([...LAYER_CATEGORIES.background, ...LAYER_CATEGORIES.effect]);
 
 class AudioPlayerManager {
     constructor(guild, voiceChannel, audioFolder, supportedExtensions, client, onDestroy) {
@@ -110,8 +114,10 @@ class AudioPlayerManager {
         position.page = Math.max(1, Math.min(position.page + offset, this.getTotalPages(layer)));
     }
 
-    getCategories() {
-        return [...this.audioCatalog.keys()];
+    getCategories(layer) {
+        const categories = [...this.audioCatalog.keys()];
+        if (!layer) return categories;
+        return categories.filter((category) => LAYER_CATEGORIES[layer]?.has(category));
     }
 
     getAudioCount() {
@@ -135,7 +141,7 @@ class AudioPlayerManager {
     }
 
     selectCategory(layer, category) {
-        if (!this.audioCatalog.has(category)) return false;
+        if (!LAYER_CATEGORIES[layer]?.has(category) || !this.audioCatalog.has(category)) return false;
         this.catalogPositions[layer] = { category, page: 1 };
         return true;
     }
@@ -158,23 +164,24 @@ class AudioPlayerManager {
             .filter((entry) => entry.isFile()
                 && this.supportedExtensions.includes(path.extname(entry.name).toLowerCase()))
             .map((entry) => entry.name);
-        this.audioNames = [...new Set(files.map((file) => path.basename(file, path.extname(file))))];
-        this.audioCatalog = buildAudioCatalog(this.audioNames);
+        const names = [...new Set(files.map((file) => path.basename(file, path.extname(file))))];
+        const catalog = buildAudioCatalog(names);
+        this.audioCatalog = new Map([...catalog].filter(([category]) => SOUNDPAD_CATEGORIES.has(category)));
+        this.audioNames = [...this.audioCatalog.values()].flat().map((entry) => entry.audioName);
         this.audioMetadata = loadAudioMetadata(this.audioFolder);
         this.audioNamesById = new Map();
         for (const entries of this.audioCatalog.values()) {
             for (const entry of entries) {
                 entry.id = createHash('sha256').update(entry.audioName).digest('base64url');
-                this.audioNamesById.set(entry.id, entry.audioName);
+                this.audioNamesById.set(entry.id, entry);
             }
         }
-        const categories = this.getCategories();
         for (const [layer, position] of Object.entries(this.catalogPositions)) {
-            if (this.audioCatalog.has(position.category)) {
+            const categories = this.getCategories(layer);
+            if (categories.includes(position.category)) {
                 position.page = Math.min(position.page, this.getTotalPages(layer));
             } else {
-                const preferred = categories.find((category) => BACKGROUND_CATEGORIES.has(category) === (layer === 'background'));
-                position.category = preferred ?? categories[0];
+                [position.category] = categories;
                 position.page = 1;
             }
         }
@@ -221,8 +228,9 @@ class AudioPlayerManager {
     }
 
     playAudio(audioId, layer) {
-        const audioName = this.audioNamesById.get(audioId);
-        if (this.destroyed || !this.audioNames.includes(audioName)) return false;
+        const entry = this.audioNamesById.get(audioId);
+        if (this.destroyed || !entry || !LAYER_CATEGORIES[layer]?.has(entry.category)) return false;
+        const { audioName } = entry;
         const audioPath = this.getAudioPath(audioName);
         if (!audioPath) return false;
 

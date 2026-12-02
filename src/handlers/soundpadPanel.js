@@ -37,7 +37,7 @@ function button(action, label, options = {}) {
 function addLayer(panel, manager, layer, name, title, playLabel) {
     const { category, page } = manager.catalogPositions[layer];
     const pages = manager.getTotalPages(layer);
-    const categories = manager.getCategories().slice(0, 25);
+    const categories = manager.getCategories(layer);
     const audioPage = manager.getAudioPage(layer);
     const volume = Math.round(manager.volumes[layer] * 100);
     const sourceChannel = manager.getAudioMetadata(name)?.sourceChannel;
@@ -114,7 +114,7 @@ function createSoundpadMessage(manager) {
                 '## ⚜ Mesa de Som do Bardo',
                 `<#${manager.voiceChannel.id}> · **${manager.getPlaybackStatusLabel()}**`,
                 `-# ${count} no acervo · Atualizado <t:${refreshedAt}:R>`,
-                count ? null : 'Adicione áudios ao catálogo e clique em Atualizar.',
+                count ? null : 'Adicione trilhas, músicas ou efeitos ao catálogo e clique em Atualizar.',
             ].filter(Boolean).join('\n')))
             .setThumbnailAccessory(new ThumbnailBuilder().setURL(SOUNDPAD_GIF).setDescription('Animação do Soundpad do Bardo')));
 
