@@ -1,5 +1,4 @@
 const Profile = require('../models/profile');
-const { migrateLegacyCardInstances } = require('./cardCatalog');
 
 const XP_SOURCES = {
     command: { xp: 1, points: 2, cooldownMs: 15_000 },
@@ -180,9 +179,7 @@ async function checkEmblems(profile) {
 }
 
 async function getProfile(guildId, userId) {
-    const profile = await Profile.findOne({ guildId, userId });
-    if (profile && migrateLegacyCardInstances(profile) > 0) await profile.save();
-    return profile;
+    return Profile.findOne({ guildId, userId });
 }
 
 module.exports = {

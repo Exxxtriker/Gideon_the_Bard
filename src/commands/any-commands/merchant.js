@@ -204,91 +204,7 @@ const PROFILE_BOOSTER_ITEMS = [
     },
 ];
 
-const CARD_ITEMS = [
-    {
-        id: 'basic_card_pack',
-        type: 'pack_basic',
-        emoji: '📦',
-        name: 'Pacote de Cartas Básico',
-        rarity: 'Comum',
-        price: 650,
-        effect: 1,
-        description: 'Duas cartas e o Coringa; magia: 12% a 40%, conforme a raridade.',
-    },
-    {
-        id: 'arcane_card_pack',
-        type: 'pack_arcane',
-        emoji: '🔮',
-        name: 'Pacote de Cartas Arcano',
-        rarity: 'Lendário',
-        price: 1800,
-        effect: 1,
-        description: 'Duas cartas Raras ou superiores e o Coringa; magia: 28% a 55%, conforme a raridade.',
-    },
-    {
-        id: 'grimoire_card_pack',
-        type: 'pack_grimoire',
-        emoji: '📕',
-        name: 'Pacote de Grimório',
-        rarity: 'Raro',
-        price: 1250,
-        effect: 1,
-        description: 'Contém duas cartas de magia de Tormenta20 garantidas e o Coringa cerimonial do Gideon.',
-    },
-    {
-        id: 'card_organizer',
-        type: 'card_organizer',
-        emoji: '🗂️',
-        name: 'Organizador de Inventário',
-        rarity: 'Incomum',
-        price: 900,
-        effect: 1,
-        description: 'Libera uma nova forma permanente de ordenar seu álbum. Máximo: nível 3.',
-    },
-    {
-        id: 'rarity_booster',
-        type: 'rarity_booster',
-        emoji: '✨',
-        name: 'Booster de Raridade',
-        rarity: 'Raro',
-        price: 1200,
-        effect: 1,
-        description: 'Eleva em um nível a primeira carta colecionável do próximo pacote.',
-    },
-    {
-        id: 'description_scroll',
-        type: 'description_scroll',
-        emoji: '📝',
-        name: 'Pergaminho de Descrição',
-        rarity: 'Comum',
-        price: 450,
-        effect: 1,
-        description: 'Permite gravar uma descrição pessoal em uma carta da sua coleção.',
-    },
-    {
-        id: 'wedding_ring',
-        type: 'wedding_ring',
-        emoji: '💍',
-        name: 'Anel de Casamento',
-        rarity: 'Lendário',
-        price: 2500,
-        effect: 1,
-        description: 'Permite criar um vínculo de casamento com uma carta que você possui.',
-    },
-    {
-        id: 'card_bag',
-        type: 'card_bag',
-        emoji: '🎒',
-        name: 'Bolsa de Cartas',
-        rarity: 'Épico',
-        price: 2000,
-        effect: 10,
-        description: 'Aumenta permanentemente o inventário em 10 espaços. Máximo: 100.',
-    },
-];
-
 const PROFILE_ITEMS = [...RELIC_ITEMS, ...PROFILE_BOOSTER_ITEMS];
-const MERCHANT_ITEMS = [...PROFILE_ITEMS, ...CARD_ITEMS];
 
 const RARITY_COLORS = {
     Comum: 0x8B8D91,
@@ -374,13 +290,8 @@ function seededShuffle(items, seed) {
     return shuffled;
 }
 
-function getDailyOffers(date = new Date(), count = 6, category = 'profile') {
+function getDailyOffers(date = new Date(), count = 6) {
     const dayNumber = getSaoPauloDayNumber(date);
-    if (category === 'cards') {
-        return seededShuffle(CARD_ITEMS, dayNumber * 47)
-            .slice(0, Math.min(count, CARD_ITEMS.length));
-    }
-
     const xpItems = PROFILE_BOOSTER_ITEMS.filter((item) => item.type === 'xp');
     const pointItems = PROFILE_BOOSTER_ITEMS.filter((item) => item.type === 'points');
     const guaranteedBoosters = [
@@ -407,27 +318,9 @@ function ownsItem(profile, item) {
         && profile.rewards.includes(getRewardName(item));
 }
 
-function reachedItemLimit(profile, item) {
-    if (item.type === 'card_organizer') {
-        return (Number(profile?.cardInventory?.organizerLevel) || 0) >= 3;
-    }
-    if (item.type === 'card_bag') {
-        return (Number(profile?.cardInventory?.capacity) || 20) >= 100;
-    }
-    return false;
-}
-
 function getEffectLabel(item) {
     if (item.type === 'xp') return `+${moneyFormatter.format(item.effect)} XP imediato`;
     if (item.type === 'points') return `+${moneyFormatter.format(item.effect)} de renome`;
-    if (item.type === 'pack_basic') return '+1 pacote de cartas básico';
-    if (item.type === 'pack_arcane') return '+1 pacote de cartas arcano';
-    if (item.type === 'pack_grimoire') return '+1 pacote de grimório';
-    if (item.type === 'card_organizer') return '+1 nível de organização do álbum';
-    if (item.type === 'rarity_booster') return 'próxima carta recebe +1 raridade';
-    if (item.type === 'description_scroll') return '+1 alteração de descrição';
-    if (item.type === 'wedding_ring') return '+1 casamento com uma carta';
-    if (item.type === 'card_bag') return `+${item.effect} espaços permanentes`;
     return 'Relíquia colecionável para o /perfil';
 }
 
@@ -451,7 +344,6 @@ function normalizeStockState(stock) {
 function getOfferDescription(profile, item, rawStock) {
     const stock = normalizeStockState(rawStock);
     if (ownsItem(profile, item)) return `${item.rarity} • já pertence a você`;
-    if (reachedItemLimit(profile, item)) return `${item.rarity} • melhoria máxima alcançada`;
     if (stock.sold) return `${item.rarity} • estoque 0/${stock.limit}`;
     return `${moneyFormatter.format(item.price)} moedas • estoque ${stock.remaining}/${stock.limit}`;
 }
@@ -459,33 +351,8 @@ function getOfferDescription(profile, item, rawStock) {
 function getOfferStatus(profile, item, rawStock) {
     const stock = normalizeStockState(rawStock);
     if (ownsItem(profile, item)) return '✅ Adquirido';
-    if (reachedItemLimit(profile, item)) return '✅ Melhoria máxima alcançada';
     if (stock.sold) return `❌ Esgotado · 0/${stock.limit}`;
     return `🪙 ${moneyFormatter.format(item.price)} · Estoque ${stock.remaining}/${stock.limit}`;
-}
-
-function createCategoryMenu(selectedCategory) {
-    return new ActionRowBuilder().addComponents(
-        new StringSelectMenuBuilder()
-            .setCustomId('merchant_category')
-            .setPlaceholder('Escolha uma ala do mercador')
-            .addOptions(
-                {
-                    label: 'Perfil do aventureiro',
-                    value: 'profile',
-                    description: 'Relíquias, experiência e renome',
-                    emoji: '🛡️',
-                    default: selectedCategory === 'profile',
-                },
-                {
-                    label: 'Cartas e coleção',
-                    value: 'cards',
-                    description: 'Pacotes, melhorias e itens especiais',
-                    emoji: '🃏',
-                    default: selectedCategory === 'cards',
-                },
-            ),
-    );
 }
 
 function createShopMenu(profile, offers, stockStates) {
@@ -502,45 +369,7 @@ function createShopMenu(profile, offers, stockStates) {
     return new ActionRowBuilder().addComponents(menu);
 }
 
-function renderLobby(profile, user, notice = '') {
-    const money = Math.max(0, Number(profile?.money) || 0);
-    const capacity = Number(profile?.cardInventory?.capacity) || 20;
-    const organizer = Number(profile?.cardInventory?.organizerLevel) || 0;
-    const noticeText = notice ? `${notice}\n\n` : '';
-    const embed = new EmbedBuilder()
-        .setColor(0x9C6B30)
-        .setAuthor({ name: '⚜️ MERCADOR ERRANTE • GRANDE BAZAR' })
-        .setTitle(`Saudações, ${user.displayName || user.globalName || user.username}`)
-        .setThumbnail(user.displayAvatarURL?.({ size: 256 }) || null)
-        .setDescription(`${noticeText}> “Cada ala guarda tesouros para uma jornada diferente...”`)
-        .addFields(
-            {
-                name: '🛡️ Ala do Perfil',
-                value: 'Relíquias, elixires de experiência e tomos de renome.',
-                inline: true,
-            },
-            {
-                name: '🃏 Ala das Cartas',
-                value: 'Pacotes, organizadores, boosters, pergaminhos, anéis e bolsas.',
-                inline: true,
-            },
-            {
-                name: '🪙 Sua bolsa',
-                value: `**${moneyFormatter.format(money)} moedas**`,
-                inline: false,
-            },
-            {
-                name: '📚 Seu códice',
-                value: `Inventário **${capacity} espaços** · Organizador **nível ${organizer}/3**`,
-                inline: false,
-            },
-        )
-        .setFooter({ text: 'Escolha uma categoria no menu abaixo' });
-
-    return { embeds: [embed], components: [createCategoryMenu()] };
-}
-
-function renderShop(profile, user, offers, stockStates = new Map(), notice = '', category = 'profile') {
+function renderShop(profile, user, offers, stockStates = new Map(), notice = '') {
     const money = Math.max(0, Number(profile?.money) || 0);
     const offerList = offers.map((item) => {
         const status = getOfferStatus(profile, item, stockStates.get(item.id));
@@ -550,11 +379,7 @@ function renderShop(profile, user, offers, stockStates = new Map(), notice = '',
 
     const embed = new EmbedBuilder()
         .setColor(0x9C6B30)
-        .setAuthor({
-            name: category === 'cards'
-                ? '🃏 MERCADOR ERRANTE • ALA DAS CARTAS'
-                : '🛡️ MERCADOR ERRANTE • ALA DO PERFIL',
-        })
+        .setAuthor({ name: '⚜️ MERCADOR ERRANTE • GRANDE BAZAR' })
         .setTitle(`Saudações, ${user.displayName || user.globalName || user.username}`)
         .setThumbnail(user.displayAvatarURL?.({ size: 256 }) || null)
         .setDescription(`${noticeText}> “Tenho artefatos que não encontrarás em nenhuma taverna...”`)
@@ -574,28 +399,22 @@ function renderShop(profile, user, offers, stockStates = new Map(), notice = '',
 
     return {
         embeds: [embed],
-        components: [
-            createCategoryMenu(category),
-            createShopMenu(profile, offers, stockStates),
-        ],
+        components: [createShopMenu(profile, offers, stockStates)],
     };
 }
 
-function renderItem(profile, item, rawStock = false, category = 'profile') {
+function renderItem(profile, item, rawStock = false) {
     const stock = normalizeStockState(rawStock);
     const { sold } = stock;
     const money = Math.max(0, Number(profile?.money) || 0);
     const owned = ownsItem(profile, item);
-    const maximum = reachedItemLimit(profile, item);
     const canAfford = money >= item.price;
     let buttonLabel = `Pagar ${moneyFormatter.format(item.price)} moedas`;
     if (owned) buttonLabel = 'Relíquia adquirida';
-    else if (maximum) buttonLabel = 'Melhoria máxima';
     else if (sold) buttonLabel = 'Esgotado neste servidor';
     else if (!canAfford) buttonLabel = 'Moedas insuficientes';
     let buttonEmoji = '🪙';
     if (owned) buttonEmoji = '✅';
-    else if (maximum) buttonEmoji = '✅';
     else if (sold) buttonEmoji = '❌';
 
     const embed = new EmbedBuilder()
@@ -612,24 +431,19 @@ function renderItem(profile, item, rawStock = false, category = 'profile') {
 
     const buttons = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
-            .setCustomId('merchant_pay')
+            .setCustomId(`merchant_pay:${item.id}`)
             .setLabel(buttonLabel)
             .setEmoji(buttonEmoji)
-            .setStyle(owned || maximum || sold ? ButtonStyle.Secondary : ButtonStyle.Success)
-            .setDisabled(owned || maximum || sold || !canAfford),
+            .setStyle(owned || sold ? ButtonStyle.Secondary : ButtonStyle.Success)
+            .setDisabled(owned || sold || !canAfford),
         new ButtonBuilder()
             .setCustomId('merchant_back')
             .setLabel('Voltar ao bazar')
             .setEmoji('↩️')
             .setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder()
-            .setCustomId('merchant_home')
-            .setLabel('Categorias')
-            .setEmoji('🏛️')
-            .setStyle(ButtonStyle.Secondary),
     );
 
-    return { embeds: [embed], components: [createCategoryMenu(category), buttons] };
+    return { embeds: [embed], components: [buttons] };
 }
 
 function createPurchaseError(code) {
@@ -714,20 +528,6 @@ async function purchaseItem(purchase, dependencies = {}) {
                 increments.xp = item.effect;
             } else if (item.type === 'points') {
                 increments.points = item.effect;
-            } else if (item.type.startsWith('pack_')) {
-                increments[`cardPacks.${item.type.replace('pack_', '')}`] = item.effect;
-            } else if (item.type === 'card_organizer') {
-                query['cardInventory.organizerLevel'] = { $lt: 3 };
-                increments['cardInventory.organizerLevel'] = item.effect;
-            } else if (item.type === 'rarity_booster') {
-                increments['cardInventory.rarityBoosters'] = item.effect;
-            } else if (item.type === 'description_scroll') {
-                increments['cardInventory.descriptionScrolls'] = item.effect;
-            } else if (item.type === 'wedding_ring') {
-                increments['cardInventory.weddingRings'] = item.effect;
-            } else if (item.type === 'card_bag') {
-                query['cardInventory.capacity'] = { $lt: 100 };
-                increments['cardInventory.capacity'] = item.effect;
             }
 
             const purchasedProfile = await ProfileModel.findOneAndUpdate(
@@ -759,13 +559,12 @@ async function purchaseItem(purchase, dependencies = {}) {
 
             const profile = await ProfileModel.findOne({ guildId, userId }).session(session);
             if (ownsItem(profile, item)) throw createPurchaseError('owned');
-            if (reachedItemLimit(profile, item)) throw createPurchaseError('maximum');
             throw createPurchaseError('insufficient');
         }));
     } catch (error) {
         const profile = await ProfileModel.findOne({ guildId, userId });
         if (isDuplicateStockError(error)) return { status: 'sold', profile };
-        if (['owned', 'maximum', 'insufficient'].includes(error.code)) {
+        if (['owned', 'insufficient'].includes(error.code)) {
             return { status: error.code, profile };
         }
         throw error;
@@ -774,7 +573,6 @@ async function purchaseItem(purchase, dependencies = {}) {
 
 function createPurchaseMessage(item, result) {
     if (result.status === 'owned') return '⚠️ **Essa relíquia já pertence a você.**';
-    if (result.status === 'maximum') return '✅ **Essa melhoria já atingiu o nível máximo.**';
     if (result.status === 'insufficient') {
         return '⚠️ **Você não possui moedas suficientes para essa oferta.**';
     }
@@ -789,43 +587,25 @@ function createPurchaseMessage(item, result) {
     if (item.type === 'points') {
         return `✅ **Você recebeu ${moneyFormatter.format(item.effect)} pontos de renome.**`;
     }
-    if (item.type.startsWith('pack_')) {
-        return '✅ **Um novo pacote foi adicionado ao seu códice. Use `/pack`.**';
-    }
-    if (item.type === 'card_organizer') {
-        return `✅ **Organizador elevado para o nível ${result.profile.cardInventory.organizerLevel}/3.** Use \`/carta organizar\`.`;
-    }
-    if (item.type === 'rarity_booster') {
-        return '✅ **Booster guardado. Ele será aplicado automaticamente na próxima carta aberta.**';
-    }
-    if (item.type === 'description_scroll') {
-        return '✅ **Pergaminho guardado. Use `/carta descrever`.**';
-    }
-    if (item.type === 'wedding_ring') {
-        return '✅ **Anel guardado. Use `/carta casar`.**';
-    }
-    if (item.type === 'card_bag') {
-        return `✅ **Sua bolsa agora comporta ${result.profile.cardInventory.capacity} cartas.**`;
-    }
     return `✅ **${item.name} agora faz parte das suas relíquias.**`;
 }
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('mercador')
-        .setDescription('Visite as alas de perfil e cartas do mercador errante.')
+        .setDescription('Veja as ofertas de relíquias, experiência e renome do mercador.')
         .setDMPermission(false),
 
     async execute(interaction) {
         await interaction.deferReply({ flags: 64 });
         const userId = interaction.user.id;
         const { guildId } = interaction;
-        const dayKey = getDailyOfferKey();
-        let category;
-        let offers = [];
+        const now = new Date();
+        const dayKey = getDailyOfferKey(now);
+        const offers = getDailyOffers(now);
         let collector;
         let selectedItem;
-        let stockStates = new Map();
+        let busy = false;
 
         try {
             let profile = await getProfile(guildId, userId);
@@ -839,9 +619,8 @@ module.exports = {
                     { new: true, upsert: true, setDefaultsOnInsert: true },
                 );
             }
-            await interaction.editReply({
-                ...renderLobby(profile, interaction.user),
-            });
+            let stockStates = await getStockStates(guildId, dayKey, offers);
+            await interaction.editReply(renderShop(profile, interaction.user, offers, stockStates));
             const reply = await interaction.fetchReply();
             collector = reply.createMessageComponentCollector({
                 filter: (componentInteraction) => componentInteraction.user.id === userId,
@@ -849,24 +628,12 @@ module.exports = {
             });
 
             collector.on('collect', async (componentInteraction) => {
+                let handling = false;
                 try {
                     await componentInteraction.deferUpdate();
-                    if (componentInteraction.customId === 'merchant_category') {
-                        [category] = componentInteraction.values;
-                        const offerCount = category === 'cards' ? CARD_ITEMS.length : 6;
-                        offers = getDailyOffers(new Date(), offerCount, category);
-                        selectedItem = undefined;
-                        stockStates = await getStockStates(guildId, dayKey, offers);
-                        await componentInteraction.editReply(renderShop(
-                            profile,
-                            interaction.user,
-                            offers,
-                            stockStates,
-                            '',
-                            category,
-                        ));
-                        return;
-                    }
+                    if (busy) return;
+                    busy = true;
+                    handling = true;
 
                     if (componentInteraction.customId === 'merchant_item') {
                         selectedItem = offers.find((item) => item.id === componentInteraction.values[0]);
@@ -878,17 +645,7 @@ module.exports = {
                             profile,
                             selectedItem,
                             stockStates.get(selectedItem.id),
-                            category,
                         ));
-                        return;
-                    }
-
-                    if (componentInteraction.customId === 'merchant_home') {
-                        category = undefined;
-                        selectedItem = undefined;
-                        offers = [];
-                        stockStates = new Map();
-                        await componentInteraction.editReply(renderLobby(profile, interaction.user));
                         return;
                     }
 
@@ -900,17 +657,16 @@ module.exports = {
                             interaction.user,
                             offers,
                             stockStates,
-                            '',
-                            category,
                         ));
                         return;
                     }
 
-                    if (componentInteraction.customId !== 'merchant_pay' || !selectedItem) {
+                    if (!selectedItem || componentInteraction.customId !== `merchant_pay:${selectedItem.id}`) {
                         return;
                     }
 
                     const purchasedItem = selectedItem;
+                    selectedItem = undefined;
                     const result = await purchaseItem({
                         guildId,
                         dayKey,
@@ -927,11 +683,11 @@ module.exports = {
                         offers,
                         stockStates,
                         createPurchaseMessage(purchasedItem, result),
-                        category,
                     ));
-                    selectedItem = undefined;
                 } catch (error) {
                     console.error('Erro no painel do mercador:', error);
+                } finally {
+                    if (handling) busy = false;
                 }
             });
 
@@ -952,8 +708,6 @@ module.exports = {
         return undefined;
     },
 
-    MERCHANT_ITEMS,
-    CARD_ITEMS,
     PROFILE_ITEMS,
     createPurchaseMessage,
     getDailyOffers,
@@ -964,9 +718,7 @@ module.exports = {
     getSoldItemIds,
     getStockStates,
     ownsItem,
-    reachedItemLimit,
     purchaseItem,
     renderItem,
-    renderLobby,
     renderShop,
 };

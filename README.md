@@ -8,7 +8,7 @@
 ┗┛┗┗┻┗ ┗┛┛┗   ┻ ┛┗┗   ┗┛┗┻┛ ┗┻
 ```
 
-Gideon é um bot multitarefa para Discord criado para acompanhar campanhas de RPG. Ele reúne música, soundboard, rolagem de dados, progressão por servidor, economia e um minigame de cartas colecionáveis.
+Gideon é um bot multitarefa para Discord criado para acompanhar campanhas de RPG. Ele reúne música, Soundpad, rolagem de dados e perfis com progressão por servidor.
 
 ## Recursos principais
 
@@ -18,13 +18,10 @@ Gideon é um bot multitarefa para Discord criado para acompanhar campanhas de RP
 - Soundboard organizado por categorias para SoundEffects, músicas e trilhas locais.
 - Origem do áudio exibida no soundpad; uploads são agrupados em **Outros**.
 - Rolagem segura de dados e cálculo automático de expressões solitárias no chat.
-- XP e Renome por atividade, níveis por progressão e moedas por recompensas, como `/daily` e venda de cartas.
+- XP e Renome por atividade, progressão de nível e moedas pela recompensa diária.
 - Perfis, inventários e economia independentes em cada servidor.
 - Mercador com estoque diário aleatório de 1 a 6 unidades por oferta e servidor.
-- Cartas de classes, raças, terrenos, personagens, divindades e magias.
-- Exemplares únicos identificados por número de série, raridade e **Float**.
-- Álbuns, pacotes, combinações, trocas, vendas, descrições e casamento de cartas.
-- Menus e carrosséis para navegar pelo repertório e pela coleção.
+- Carrossel para navegar pelo manual do bot.
 - Registro de erros em `logs/log.txt`, com ocultação dos valores conhecidos das credenciais.
 - Status personalizado rotativo e painel medieval no terminal.
 
@@ -75,11 +72,11 @@ No botão **Fila**, abra o **Pergaminho das Baladas** e selecione uma faixa para
 | --- | --- |
 | `/roll` | Rola dados ou calcula uma expressão matemática. |
 | Expressão no chat | Detecta rolagens, descrições e expressões inline, como `1d20+7 ataque` ou `Ataque [d20] e dano [2d6]`. |
-| `/perfil` | Exibe a ficha, nível, XP, moedas, Renome e resumo da coleção. |
+| `/perfil` | Exibe a ficha, nível, XP, moedas, Renome, brasões e relíquias. |
 | `/customizar` | Personaliza cor, título, lema e brasão do perfil. |
 | `/daily` | Recebe a recompensa diária. |
 | `/pagar` | Transfere moedas para outro jogador do servidor. |
-| `/mercador` | Abre as alas de itens de perfil e de cartas. |
+| `/mercador` | Abre as ofertas de relíquias, elixires de XP e tomos de Renome. |
 
 O mercador renova seu estoque à **00:00 no horário de Brasília**. Cada oferta recebe de **1 a 6 unidades** naquele servidor e fica indisponível quando todas forem compradas.
 
@@ -112,25 +109,6 @@ Os dados descartados aparecem riscados; mínimos, máximos e a faixa crítica re
 
 Limites por mensagem: **20 resultados**, **1.000 sorteios no total**, até **100 dados por termo** e **100.000 faces por dado**. Expressões possuem até 500 caracteres e 32 níveis de aninhamento. As explosões e o ARO compartilham o mesmo orçamento de sorteios e não podem criar ciclos infinitos. Quando necessário, a resposta resume os detalhes para caber no Discord sem perder os totais.
 
-### Coleção de cartas
-
-| Comando | Função |
-| --- | --- |
-| `/pack` | Abre duas cartas colecionáveis e um Coringa cerimonial não contabilizado. |
-| `/cartas` | Percorre em carrossel todas as cartas de um jogador. |
-| `/carta ver` | Mostra todos os detalhes de um exemplar. |
-| `/carta descrever` | Usa um pergaminho para adicionar uma descrição pessoal. |
-| `/carta casar` | Usa um anel para criar um vínculo com a carta. |
-| `/carta organizar` | Define a ordem padrão do álbum. |
-| `/codice` | Mostra todas as cartas existentes no jogo, com filtros. |
-| `/combinar` | Consome duas cópias e tenta melhorar a raridade ou rerrolar o Float. |
-| `/tradecard` | Propõe uma troca de cartas entre jogadores. |
-| `/vendercarta` | Vende um exemplar ao mercador pelo valor calculado. |
-
-Cada cópia possui um **Float** próprio. Quanto menor o Float, melhor é o estado de conservação e maior tende a ser o valor. Cartas casadas ficam protegidas e não podem ser vendidas, trocadas ou combinadas.
-
-Os pacotes possuem probabilidades próprias por categoria e raridade. Pacotes especializados aumentam a chance de obter cartas do tema correspondente sem eliminar o equilíbrio geral da coleção.
-
 ### Utilidades e administração
 
 | Comando | Função |
@@ -144,7 +122,7 @@ Os pacotes possuem probabilidades próprias por categoria e raridade. Pacotes es
 
 - [Node.js](https://nodejs.org/) 22.12 ou superior.
 - Uma aplicação configurada no [Discord Developer Portal](https://discord.com/developers/applications).
-- MongoDB Atlas ou uma instalação MongoDB com suporte a transações. `/pagar`, as trocas de cartas e as compras no mercador usam transações, que exigem um replica set ou um cluster fragmentado. [Documentação do MongoDB](https://www.mongodb.com/docs/manual/core/transactions/)
+- MongoDB Atlas ou uma instalação MongoDB com suporte a transações. `/pagar` e as compras no mercador usam transações, que exigem um replica set ou um cluster fragmentado. [Documentação do MongoDB](https://www.mongodb.com/docs/manual/core/transactions/)
 - Credenciais da API do Spotify são recomendadas para playlists e metadados completos.
 
 No Developer Portal, habilite o intent **Message Content** para permitir a detecção automática de expressões de dados no chat. Na instalação do app, mantenha os escopos `bot` e `applications.commands`.
@@ -165,7 +143,7 @@ npm run deploy:commands
 npm start
 ```
 
-O processo normal de inicialização não republica os comandos. Execute `npm run deploy:commands` quando adicionar, remover ou modificar a definição de um slash command.
+Ao conectar ao Discord, o Gideon sincroniza os comandos globais com o código local e remove registros antigos por servidor. Para publicar os comandos globais manualmente, use `npm run deploy:commands`.
 
 No Windows, dê dois cliques em **Iniciar Gideon.vbs** para rodar o bot sem janela de terminal. O inicializador e `npm start` compartilham a proteção contra duas instâncias na mesma pasta. Se o processo do bot falhar, o supervisor tenta reiniciá-lo com intervalos crescentes. Consulte `logs/log.txt` para erros do bot e `logs/inicializador.txt` para a saída de erro do inicializador sem terminal.
 
@@ -269,7 +247,6 @@ Bot/
 ├── scripts/                     # Supervisão, execução do Lavalink e validação dos comandos
 ├── logs/                        # Registro local de erros
 └── src/
-    ├── assets/cards/            # Artes das cartas
     ├── commands/                # Comandos de RPG, áudio e música
     ├── events/                  # Eventos do Discord
     ├── handlers/                # Botões, carrosséis e sessões
