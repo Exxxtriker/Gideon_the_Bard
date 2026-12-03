@@ -8,7 +8,7 @@
 ┗┛┗┗┻┗ ┗┛┛┗   ┻ ┛┗┗   ┗┛┗┻┛ ┗┻
 ```
 
-Gideon é um bot multitarefa para Discord criado para acompanhar campanhas de RPG. Ele reúne música, Soundpad, rolagem de dados e perfis com progressão por servidor.
+Gideon é um bot multitarefa para Discord criado para acompanhar campanhas de RPG. Ele reúne música, Soundpad, rolagem de dados e perfis com progressão compartilhada entre servidores.
 
 ## Recursos principais
 
@@ -19,7 +19,7 @@ Gideon é um bot multitarefa para Discord criado para acompanhar campanhas de RP
 - Origem do áudio exibida no soundpad; uploads são agrupados em **Outros**.
 - Rolagem segura de dados e cálculo automático de expressões solitárias no chat.
 - XP e Renome por atividade, progressão de nível e moedas pela recompensa diária.
-- Perfis, inventários e economia independentes em cada servidor.
+- Perfil, XP, Renome, saldo e resgate diário compartilhados entre servidores. O estoque do mercador é local.
 - Mercador com estoque diário aleatório de 1 a 6 unidades por oferta e servidor.
 - Carrossel para navegar pelo manual do bot.
 - Registro de erros em `logs/log.txt`, com ocultação dos valores conhecidos das credenciais.
@@ -72,13 +72,16 @@ No botão **Fila**, abra o **Pergaminho das Baladas** e selecione uma faixa para
 | --- | --- |
 | `/roll` | Rola dados ou calcula uma expressão matemática. |
 | Expressão no chat | Detecta rolagens, descrições e expressões inline, como `1d20+7 ataque` ou `Ataque [d20] e dano [2d6]`. |
-| `/perfil` | Exibe a ficha, nível, XP, moedas, Renome, brasões e relíquias. |
-| `/customizar` | Personaliza cor, título, lema e brasão do perfil. |
-| `/daily` | Recebe a recompensa diária. |
-| `/pagar` | Transfere moedas para outro jogador do servidor. |
+| `/perfil` | Exibe a ficha em imagem, com progresso de XP, moedas, Renome e botões de conquistas e personalização. |
+| `/daily` | Recebe a recompensa diária em um intervalo global de 24 horas. |
+| `/pagar` | Transfere moedas do saldo global para outro jogador do servidor. |
 | `/mercador` | Abre as ofertas de relíquias, elixires de XP e tomos de Renome. |
 
+Os botões do perfil e o painel de personalização expiram após um minuto sem uso. Abra a personalização pelo botão **Personalizar** da ficha.
+
 O mercador renova seu estoque à **00:00 no horário de Brasília**. Cada oferta recebe de **1 a 6 unidades** naquele servidor e fica indisponível quando todas forem compradas.
+
+Na primeira inicialização com perfis globais, o Gideon soma XP, Renome e saldos dos perfis antigos, reúne emblemas e relíquias e conserva a aparência do perfil mais avançado. Os registros antigos ficam preservados.
 
 ### Motor de dados do Gideon
 
@@ -248,6 +251,7 @@ Bot/
 ├── logs/                        # Registro local de erros
 └── src/
     ├── commands/                # Comandos de RPG, áudio e música
+    │   └── economia/            # Daily, transferências e mercador
     ├── events/                  # Eventos do Discord
     ├── handlers/                # Botões, carrosséis e sessões
     ├── models/                  # Modelos MongoDB

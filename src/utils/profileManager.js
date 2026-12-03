@@ -6,6 +6,36 @@ const XP_SOURCES = {
     dice: { xp: 3, points: 2, cooldownMs: 45_000 },
     voice: { xp: 6, points: 0 },
 };
+const EMBLEM_RULES = [
+    {
+        points: 50, level: 0, emblem: '<:d4:1412780743117246615> Novato',
+    },
+    {
+        points: 250, level: 5, emblem: '<:d6:1412780753904996435> Interativo',
+    },
+    {
+        points: 1000, level: 10, emblem: '<:d8:1412780768740114543> Herói',
+    },
+    {
+        points: 3000, level: 20, emblem: '<:d10:1412780786675089478> Mestre',
+    },
+    {
+        points: 7000, level: 35, emblem: '<:d12:1412780918837477387> Lendário',
+    },
+    {
+        points: 15000, level: 50, emblem: '<:d20:1412780936055230567> Ancião',
+    },
+    {
+        points: 30000, level: 70, emblem: '<:rpggoldshield:1412780636032209009> Imortal',
+    },
+    {
+        points: 50000, level: 90, emblem: '<:rpgbigsword:1412780685571129374> Deus',
+    },
+    {
+        points: 90000, level: 100, emblem: '<:rpgwarhammer:1412780570290815046> Eterno',
+    },
+];
+
 const XP_VOICE_INTERVAL_MINUTES = 5;
 const XP_VOICE_DAILY_MINUTES = 60;
 const progressUpdateQueues = new Map();
@@ -31,8 +61,8 @@ function calculateRank(level) {
     return 'Novato';
 }
 
-async function updateProgress(guildId, userId, username, source) {
-    const identity = { guildId, userId };
+async function updateProgress(userId, username, source) {
+    const identity = { userId };
     const now = new Date();
     const awardRenown = () => Profile.findOneAndUpdate(
         identity,
@@ -42,11 +72,11 @@ async function updateProgress(guildId, userId, username, source) {
             $setOnInsert: identity,
         },
         { new: true, upsert: true, setDefaultsOnInsert: true },
-    ).select('guildId userId level points emblems');
+    ).select('userId level points emblems');
     if (source === 'renown') return awardRenown();
 
     const rule = XP_SOURCES[source];
-    const cooldownKey = [guildId, userId, source].join(':');
+    const cooldownKey = [userId, source].join(':');
     if (rule.cooldownMs && sourceCooldowns.get(cooldownKey) > now.getTime()) return awardRenown();
 
     const findProgress = () => Profile.findOne(identity).select('level xp xpActivity');
@@ -71,6 +101,9 @@ async function updateProgress(guildId, userId, username, source) {
             const day = xpDayKey(now);
             const minutes = profile.xpActivity?.voiceDay === day ? profile.xpActivity.voiceMinutes || 0 : 0;
             if (minutes >= XP_VOICE_DAILY_MINUTES) return null;
+            const recentAward = profile.xpActivity?.voiceAt;
+            if (recentAward && now - recentAward < XP_VOICE_INTERVAL_MINUTES * 60_000 - 15_000) return undefined;
+            changes['xpActivity.voiceAt'] = now;
             changes['xpActivity.voiceDay'] = day;
             changes['xpActivity.voiceMinutes'] = minutes + XP_VOICE_INTERVAL_MINUTES;
         } else {
@@ -97,7 +130,7 @@ async function updateProgress(guildId, userId, username, source) {
             { _id: profile.id, level: profile.level, xp: profile.xp },
             { $set: changes, $inc: { points: rule.points } },
             { new: true },
-        ).select('guildId userId level points emblems');
+        ).select('userId level points emblems');
         if (updated) {
             if (rule.cooldownMs) rememberCooldown(cooldownKey, now.getTime() + rule.cooldownMs);
             return updated;
@@ -106,20 +139,19 @@ async function updateProgress(guildId, userId, username, source) {
     throw new Error('O perfil mudou durante a atualização de XP.');
 }
 
-async function withProfileLock(guildId, userId, operation) {
-    const lockKey = `${guildId}:${userId}`;
-    const previous = progressUpdateQueues.get(lockKey) ?? Promise.resolve();
+async function withProfileLock(userId, operation) {
+    const previous = progressUpdateQueues.get(userId) ?? Promise.resolve();
     const update = previous.catch(() => {}).then(operation);
-    progressUpdateQueues.set(lockKey, update);
+    progressUpdateQueues.set(userId, update);
     try {
         return await update;
     } finally {
-        if (progressUpdateQueues.get(lockKey) === update) progressUpdateQueues.delete(lockKey);
+        if (progressUpdateQueues.get(userId) === update) progressUpdateQueues.delete(userId);
     }
 }
 
-async function addInteraction(guildId, userId, username, source = 'command') {
-    return withProfileLock(guildId, userId, () => updateProgress(guildId, userId, username, source));
+async function addInteraction(userId, username, source = 'command') {
+    return withProfileLock(userId, () => updateProgress(userId, username, source));
 }
 
 // Verifica emblemas e desbloqueia recompensas
@@ -129,38 +161,7 @@ async function checkEmblems(profile) {
 
     const existingEmblems = new Set(profile.emblems ?? []);
 
-    // Regras mais difíceis para desbloqueio
-    const emblemRules = [
-        {
-            points: 50, level: 0, emblem: '<:d4:1412780743117246615> Novato',
-        },
-        {
-            points: 250, level: 5, emblem: '<:d6:1412780753904996435> Interativo',
-        },
-        {
-            points: 1000, level: 10, emblem: '<:d8:1412780768740114543> Herói',
-        },
-        {
-            points: 3000, level: 20, emblem: '<:d10:1412780786675089478> Mestre',
-        },
-        {
-            points: 7000, level: 35, emblem: '<:d12:1412780918837477387> Lendário',
-        },
-        {
-            points: 15000, level: 50, emblem: '<:d20:1412780936055230567> Ancião',
-        },
-        {
-            points: 30000, level: 70, emblem: '<:rpggoldshield:1412780636032209009> Imortal',
-        },
-        {
-            points: 50000, level: 90, emblem: '<:rpgbigsword:1412780685571129374> Deus',
-        },
-        {
-            points: 90000, level: 100, emblem: '<:rpgwarhammer:1412780570290815046> Eterno',
-        },
-    ];
-
-    for (const rule of emblemRules) {
+    for (const rule of EMBLEM_RULES) {
         if (
             profile.points >= rule.points
             && profile.level >= rule.level
@@ -168,7 +169,7 @@ async function checkEmblems(profile) {
         ) {
             // O predicado e o $addToSet impedem notificações duplicadas entre interações ou processos.
             const result = await Profile.updateOne( // eslint-disable-line no-await-in-loop
-                { guildId: profile.guildId, userId: profile.userId, emblems: { $ne: rule.emblem } },
+                { userId: profile.userId, emblems: { $ne: rule.emblem } },
                 { $addToSet: { emblems: rule.emblem } },
             );
             if (result.modifiedCount === 1) newEmblems.push(rule.emblem);
@@ -178,12 +179,13 @@ async function checkEmblems(profile) {
     return { newEmblems, newRewards };
 }
 
-async function getProfile(guildId, userId) {
-    return Profile.findOne({ guildId, userId });
+async function getProfile(userId) {
+    return Profile.findOne({ userId });
 }
 
 module.exports = {
     addInteraction,
+    EMBLEM_RULES,
     calculateRank,
     checkEmblems,
     getProfile,

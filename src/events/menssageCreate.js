@@ -31,7 +31,7 @@ module.exports = {
         if (!message.content.trim() && !message.attachments?.size) source = 'renown';
 
         try {
-            const profile = await addInteraction(message.guildId, message.author.id, message.author.username, source);
+            const profile = await addInteraction(message.author.id, message.author.username, source);
             if (!profile) return;
             const { newEmblems, newRewards } = await checkEmblems(profile);
 

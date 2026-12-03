@@ -21,7 +21,7 @@ module.exports = {
         const grantProgress = async (checkUnlocks, source = 'command') => {
             if (!guildId || user.bot) return { newEmblems: [], newRewards: [] };
             try {
-                const profile = await dependencies.addInteraction(guildId, user.id, user.username, source);
+                const profile = await dependencies.addInteraction(user.id, user.username, source);
                 return profile && checkUnlocks
                     ? await dependencies.checkEmblems(profile)
                     : { newEmblems: [], newRewards: [] };
@@ -32,6 +32,15 @@ module.exports = {
         };
 
         if (!interaction.isChatInputCommand()) {
+            if (interaction.isButton?.() && interaction.customId?.startsWith('gideon_profile:')) {
+                try {
+                    const accepted = await interaction.client.commands.get('perfil')?.handleButton(interaction);
+                    if (accepted) await grantProgress(false);
+                } catch (error) {
+                    if (![10008, 10062, 40060].includes(Number(error.code))) console.error('Erro em botão do perfil:', error);
+                }
+                return;
+            }
             const earnsXp = interaction.isMessageComponent?.() || interaction.isModalSubmit?.();
             await grantProgress(false, earnsXp ? 'command' : 'renown');
             return;

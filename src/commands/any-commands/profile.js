@@ -1,12 +1,16 @@
-const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const { getProfile } = require('../../utils/profileManager');
+const {
+    ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, SlashCommandBuilder,
+} = require('discord.js');
+const { EMBLEM_RULES, getProfile } = require('../../utils/profileManager');
+const { openProfileCustomization, PROFILE_IDLE_MS } = require('../../handlers/profileCustomization');
 
 const DEFAULT_PROFILE_COLOR = '#8B1E2D';
 const DEFAULT_CREST = '⚔️';
 const LEGACY_DEFAULT_COLOR = '#00FF00';
+const activePanels = new Map();
 const numberFormatter = new Intl.NumberFormat('pt-BR');
 
-function escapeDisplayText(value, maxLength, fallback = '') {
+function cleanDisplayText(value, maxLength, fallback = '') {
     const clean = Array.from(String(value ?? ''))
         .filter((character) => {
             const code = character.codePointAt(0);
@@ -16,9 +20,11 @@ function escapeDisplayText(value, maxLength, fallback = '') {
         .trim()
         .slice(0, maxLength);
 
-    if (!clean) return fallback;
+    return clean || fallback;
+}
 
-    return clean
+function escapeDisplayText(value, maxLength, fallback = '') {
+    return cleanDisplayText(value, maxLength, fallback)
         .replace(/([\\`*_~|>])/g, '\\$1')
         .replace(/@/g, '＠');
 }
@@ -148,7 +154,7 @@ function buildProfileEmbed(user, rawProfile, clientUser) {
             },
         )
         .setFooter({
-            text: 'Crônicas de Gideon • Use /customizar para forjar sua identidade',
+            text: 'Crônicas de Gideon • Personalize sua ficha pelo botão abaixo',
             iconURL: clientUser?.displayAvatarURL?.(),
         })
         .setTimestamp();
@@ -164,6 +170,126 @@ function buildProfileEmbed(user, rawProfile, clientUser) {
     return embed;
 }
 
+function emblemName(emblem) {
+    return cleanDisplayText(emblem?.replace(/<a?:[a-z0-9_]+:\d+>\s*/gi, ''), 60, 'Nenhum emblema conquistado');
+}
+
+function closestMilestone(profile) {
+    const next = EMBLEM_RULES.find(({ emblem }) => !profile.emblems.includes(emblem));
+    if (!next) return 'Todos os emblemas de progressão foram conquistados';
+    return [
+        `Próximo emblema · ${emblemName(next.emblem)}`,
+        `Nível ${Math.max(1, next.level)}`,
+        `${numberFormatter.format(next.points)} de Renome`,
+    ].join(' · ');
+}
+
+function profileButtons(id, disabled = false) {
+    return new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId(['gideon_profile', 'awards', id].join(':'))
+            .setLabel('Conquistas').setStyle(ButtonStyle.Secondary)
+            .setDisabled(disabled),
+        new ButtonBuilder().setCustomId(['gideon_profile', 'customize', id].join(':'))
+            .setLabel('Personalizar').setStyle(ButtonStyle.Primary)
+            .setDisabled(disabled),
+    );
+}
+
+async function disableProfileButtons(message, id) {
+    await message.edit({ components: [profileButtons(id, true)] }).catch((error) => {
+        if (![10008, 50001, 50013].includes(Number(error.code))) console.error('Erro ao desativar os botões do perfil:', error);
+    });
+}
+
+function expirePanel(panel) {
+    if (activePanels.get(panel.id) !== panel) return undefined;
+    activePanels.delete(panel.id);
+    clearTimeout(panel.timer);
+    return disableProfileButtons(panel.message, panel.id);
+}
+
+function registerPanel(interaction, message) {
+    const { id, user } = interaction;
+    const panel = {
+        id, message, ownerId: user.id, expiresAt: Date.now() + PROFILE_IDLE_MS,
+    };
+    panel.timer = setTimeout(() => expirePanel(panel), PROFILE_IDLE_MS);
+    panel.timer.unref?.();
+    activePanels.set(id, panel);
+}
+
+async function buildProfileCard(user, rawProfile) {
+    const { renderProfileCard } = require('../../utils/profileCard');
+    const profile = normalizeProfile(rawProfile);
+    const {
+        level, xp, money, points, emblems,
+    } = profile;
+    const { requiredXP } = getXPProgress(xp, level);
+    const { customizations = {} } = rawProfile;
+    const name = cleanDisplayText(user.globalName || user.username, 80, 'Aventureiro');
+    const highlight = [...EMBLEM_RULES].reverse().find(({ emblem }) => emblems.includes(emblem));
+    const data = {
+        name,
+        level,
+        title: cleanDisplayText(customizations.title, 30, levelTitle(level)),
+        motto: cleanDisplayText(customizations.motto, 80, 'Minha história ainda está sendo escrita.'),
+        accent: profile.customizations.color,
+        crest: cleanDisplayText(customizations.crest, 8, DEFAULT_CREST),
+        emblem: emblemName(highlight?.emblem || emblems.at(-1)),
+        milestone: closestMilestone(profile),
+        money: numberFormatter.format(money),
+        renown: numberFormatter.format(points),
+        progress: {
+            ratio: Math.min(1, xp / requiredXP),
+            text: `${numberFormatter.format(xp)} / ${numberFormatter.format(requiredXP)} XP`,
+        },
+    };
+    return new AttachmentBuilder(await renderProfileCard(user, data), {
+        name: 'ficha-de-aventureiro.png',
+        description: [
+            name, data.title, `Nível ${level}`, data.progress.text, data.emblem, data.milestone,
+            `${data.money} moedas`, `${data.renown} de Renome`,
+        ].join('. '),
+    });
+}
+
+async function handleButton(interaction) {
+    const [prefix, action, panelId] = interaction.customId.split(':');
+    if (prefix !== 'gideon_profile' || !panelId || !['awards', 'customize'].includes(action)) return false;
+    const panel = activePanels.get(panelId);
+    if (!panel || panel.message.id !== interaction.message?.id || Date.now() >= panel.expiresAt) {
+        await interaction.reply({
+            content: 'Os botões desta ficha expiraram. Abra o /perfil novamente.',
+            flags: MessageFlags.Ephemeral,
+        });
+        if (panel && panel.message.id === interaction.message?.id) await expirePanel(panel);
+        else if (!panel && interaction.message) await disableProfileButtons(interaction.message, panelId);
+        return false;
+    }
+    if (panel.ownerId !== interaction.user.id) {
+        await interaction.reply({ content: 'Abra seu próprio perfil com /perfil.', flags: MessageFlags.Ephemeral });
+        return false;
+    }
+    panel.expiresAt = Date.now() + PROFILE_IDLE_MS;
+    panel.timer.refresh();
+    if (action === 'customize') {
+        await openProfileCustomization(interaction);
+        return true;
+    }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const profile = normalizeProfile(await getProfile(panel.ownerId) || {});
+    const embed = new EmbedBuilder()
+        .setColor(profile.customizations.color)
+        .setTitle('🏅 Conquistas da Jornada')
+        .setDescription(closestMilestone(profile))
+        .addFields(
+            { name: 'Emblemas', value: listItems(profile.emblems, 'Nenhum emblema conquistado.') },
+            { name: 'Relíquias', value: listItems(profile.rewards, 'Nenhuma relíquia encontrada.') },
+        );
+    await interaction.editReply({ embeds: [embed] });
+    return true;
+}
+
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('perfil')
@@ -176,7 +302,7 @@ module.exports = {
                 await interaction.deferReply();
             }
 
-            const profile = await getProfile(interaction.guildId, interaction.user.id);
+            const profile = await getProfile(interaction.user.id);
 
             if (!profile) {
                 await interaction.editReply({
@@ -185,9 +311,21 @@ module.exports = {
                 return;
             }
 
-            await interaction.editReply({
-                embeds: [buildProfileEmbed(interaction.user, profile, interaction.client.user)],
-            });
+            const components = [profileButtons(interaction.id)];
+            let message;
+            try {
+                const card = await buildProfileCard(interaction.user, profile);
+                message = await interaction.editReply({ files: [card], components });
+            } catch (error) {
+                if (![50013, 50001].includes(Number(error.code))) {
+                    console.error('Erro ao gerar ou enviar a imagem do perfil:', error);
+                }
+                message = await interaction.editReply({
+                    embeds: [buildProfileEmbed(interaction.user, profile, interaction.client.user)],
+                    components,
+                });
+            }
+            registerPanel(interaction, message);
         } catch (error) {
             console.error('Erro ao exibir perfil:', error);
             const payload = { content: '❌ Ocorreu um erro ao abrir sua ficha de aventureiro.' };
@@ -203,6 +341,8 @@ module.exports = {
     DEFAULT_PROFILE_COLOR,
     DEFAULT_CREST,
     buildProfileEmbed,
+    buildProfileCard,
+    handleButton,
     escapeDisplayText,
     generateXPBar,
     getXPProgress,

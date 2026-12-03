@@ -26,6 +26,7 @@
     "@discordjs/voice": "^0.19.2",
     "@distube/soundcloud": "^2.0.4",
     "@distube/spotify": "^2.0.2",
+    "@napi-rs/canvas": "0.1.99",
     "@snazzah/davey": "^0.1.6",
     "axios": "^1.8.4",
     "discord.js": "^14.16.3",

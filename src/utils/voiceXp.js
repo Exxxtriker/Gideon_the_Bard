@@ -67,9 +67,9 @@ function trackVoiceXp(client) {
     async function award(guildId, session, day) {
         try {
             const { id, username } = session.user;
-            const profile = await addInteraction(guildId, id, username, 'voice');
+            const profile = await addInteraction(id, username, 'voice');
             if (profile) await checkEmblems(profile);
-            else {
+            else if (profile === null) {
                 const current = sessions.get(guildId)?.get(id);
                 if (current) current.cappedDay = day;
             }

@@ -1,17 +1,19 @@
 const {
     ActionRowBuilder,
+    AttachmentBuilder,
     ButtonBuilder,
     ButtonStyle,
     EmbedBuilder,
     ModalBuilder,
-    SlashCommandBuilder,
+    MessageFlags,
     StringSelectMenuBuilder,
     TextInputBuilder,
     TextInputStyle,
 } = require('discord.js');
-const Profile = require('../../models/profile');
-const { getProfile } = require('../../utils/profileManager');
+const Profile = require('../models/profile');
+const { getProfile } = require('../utils/profileManager');
 
+const PROFILE_IDLE_MS = 60_000;
 const DEFAULT_COLOR = '#8B1E2D';
 const DEFAULT_CREST = '⚔️';
 const LEGACY_DEFAULT_COLOR = '#00FF00';
@@ -156,7 +158,7 @@ function renderMainMenu(profile, user, clientUser, notice = '') {
         )
         .setFooter({ text: 'As alterações aparecem imediatamente no comando /perfil' });
 
-    return { embeds: [embed], components: [createMainMenu()] };
+    return { embeds: [embed], components: [createMainMenu()], attachments: [] };
 }
 
 function renderColorMenu(profile) {
@@ -183,7 +185,7 @@ function renderColorMenu(profile) {
     };
 }
 
-function renderCrestMenu(profile) {
+function renderCrestMenu(profile, withArtwork = true) {
     const customizations = ensureCustomizations(profile);
     const menu = new StringSelectMenuBuilder()
         .setCustomId('profile_crest')
@@ -192,19 +194,28 @@ function renderCrestMenu(profile) {
             label: option.name,
             value: option.value,
             description: option.description,
-            emoji: option.value,
             default: option.value === customizations.crest,
         })));
 
-    return {
-        embeds: [
-            new EmbedBuilder()
-                .setColor(customizations.color)
-                .setTitle('🛡️ Salão dos Brasões')
-                .setDescription('Escolha o símbolo que aparecerá ao lado do seu nome.'),
-        ],
+    const embed = new EmbedBuilder()
+        .setColor(customizations.color)
+        .setTitle('🛡️ Salão dos Brasões')
+        .setDescription('Escolha o símbolo que aparecerá ao lado do seu nome.');
+    const payload = {
+        embeds: [embed],
         components: [new ActionRowBuilder().addComponents(menu), createBackRow()],
+        attachments: [],
     };
+    if (withArtwork) {
+        const { renderCrestGallery } = require('../utils/profileCrests');
+        const name = 'brasoes-do-gideon.png';
+        payload.files = [new AttachmentBuilder(renderCrestGallery(CREST_OPTIONS, customizations.color), {
+            name,
+            description: 'Brasões de Espadas, Escudo, Dragão, Mago, Arqueiro, Coroa, Dados e Bardo.',
+        })];
+        embed.setImage(`attachment://${name}`);
+    }
+    return payload;
 }
 
 function createTextModal(kind, interactionId, currentValue) {
@@ -231,155 +242,180 @@ function createTextModal(kind, interactionId, currentValue) {
     };
 }
 
-async function saveProfileAppearance(profile) {
-    profile.markModified?.('customizations');
-    await profile.save();
+async function saveProfileAppearance(profile, field) {
+    const appearancePath = ['customizations', field].join('.');
+    return Profile.findOneAndUpdate(
+        { userId: profile.userId },
+        { $set: { [appearancePath]: profile.customizations[field] } },
+        { new: true },
+    );
+}
+
+async function openProfileCustomization(interaction) {
+    const userId = interaction.user.id;
+    let collector;
+
+    try {
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+        let profile = await getProfile(userId);
+        if (!profile) {
+            profile = await Profile.findOneAndUpdate(
+                { userId },
+                {
+                    $set: { username: interaction.user.username },
+                    $setOnInsert: { userId },
+                },
+                { new: true, upsert: true, setDefaultsOnInsert: true },
+            );
+        }
+
+        ensureCustomizations(profile);
+        await interaction.editReply(renderMainMenu(profile, interaction.user, interaction.client.user));
+
+        const replyMessage = await interaction.fetchReply();
+        collector = replyMessage.createMessageComponentCollector({
+            filter: (componentInteraction) => componentInteraction.user.id === userId,
+            idle: PROFILE_IDLE_MS,
+        });
+
+        const pendingUpdates = new Set();
+        const updateMenu = (component, payload) => {
+            const update = component.update(collector.ended ? { ...payload, components: [] } : payload);
+            pendingUpdates.add(update);
+            return update.finally(() => pendingUpdates.delete(update));
+        };
+
+        collector.on('collect', async (componentInteraction) => {
+            try {
+                if (componentInteraction.customId === 'profile_custom') {
+                    const choice = componentInteraction.values[0];
+
+                    if (choice === 'color') {
+                        await updateMenu(componentInteraction, renderColorMenu(profile));
+                        return;
+                    }
+
+                    if (choice === 'crest') {
+                        try {
+                            await updateMenu(componentInteraction, renderCrestMenu(profile));
+                        } catch (error) {
+                            if (![50013, 50001].includes(Number(error.code))) {
+                                console.error('Erro ao exibir galeria de brasões:', error);
+                            }
+                            if (!componentInteraction.replied && !componentInteraction.deferred) {
+                                await updateMenu(componentInteraction, renderCrestMenu(profile, false));
+                            }
+                        }
+                        return;
+                    }
+
+                    const customizations = ensureCustomizations(profile);
+                    const textModal = createTextModal(choice, componentInteraction.id, customizations[choice]);
+                    await componentInteraction.showModal(textModal.modal);
+
+                    const modalInteraction = await componentInteraction.awaitModalSubmit({
+                        filter: (submission) => submission.customId === textModal.modalId
+                                && submission.user.id === userId,
+                        time: 60_000,
+                    });
+                    if (collector.ended) {
+                        await modalInteraction.reply({
+                            content: 'A personalização expirou. Abra o /perfil novamente.',
+                            flags: MessageFlags.Ephemeral,
+                        });
+                        return;
+                    }
+                    collector.resetTimer();
+                    const maxLength = choice === 'title' ? 30 : 80;
+                    customizations[choice] = cleanInput(
+                        modalInteraction.fields.getTextInputValue(textModal.inputId),
+                        maxLength,
+                    );
+                    profile = await saveProfileAppearance(profile, choice);
+
+                    const label = choice === 'title' ? 'Epíteto' : 'Lema';
+                    const notice = customizations[choice]
+                        ? `✅ **${label} gravado nas crônicas.**`
+                        : `✅ **${label} removido da ficha.**`;
+                    await updateMenu(
+                        modalInteraction,
+                        renderMainMenu(profile, interaction.user, interaction.client.user, notice),
+                    );
+                    return;
+                }
+
+                if (componentInteraction.customId === 'profile_back') {
+                    await updateMenu(
+                        componentInteraction,
+                        renderMainMenu(profile, interaction.user, interaction.client.user),
+                    );
+                    return;
+                }
+
+                if (componentInteraction.customId === 'profile_color') {
+                    const selectedColor = componentInteraction.values[0];
+                    const option = COLOR_OPTIONS.find((item) => item.value === selectedColor);
+                    if (!option) {
+                        await componentInteraction.deferUpdate();
+                        return;
+                    }
+
+                    ensureCustomizations(profile).color = option.value;
+                    profile = await saveProfileAppearance(profile, 'color');
+                    await updateMenu(componentInteraction, renderMainMenu(
+                        profile,
+                        interaction.user,
+                        interaction.client.user,
+                        `✅ **Estandarte tingido de ${option.name}.**`,
+                    ));
+                    return;
+                }
+
+                if (componentInteraction.customId === 'profile_crest') {
+                    const selectedCrest = componentInteraction.values[0];
+                    const option = CREST_OPTIONS.find((item) => item.value === selectedCrest);
+                    if (!option) {
+                        await componentInteraction.deferUpdate();
+                        return;
+                    }
+
+                    ensureCustomizations(profile).crest = option.value;
+                    profile = await saveProfileAppearance(profile, 'crest');
+                    await updateMenu(componentInteraction, renderMainMenu(
+                        profile,
+                        interaction.user,
+                        interaction.client.user,
+                        `✅ **Brasão de ${option.name} equipado.**`,
+                    ));
+                }
+            } catch (error) {
+                if (error.code !== 'InteractionCollectorError') {
+                    console.error('Erro em componente de customização:', error);
+                }
+            }
+        });
+
+        collector.on('end', async () => {
+            await Promise.allSettled(pendingUpdates);
+            await interaction.editReply({ components: [] }).catch(() => {});
+        });
+    } catch (error) {
+        collector?.stop();
+        console.error('Erro ao abrir a personalização do perfil:', error);
+        const response = { content: '❌ Não consegui abrir a forja de identidades.' };
+
+        if (interaction.replied || interaction.deferred) {
+            return interaction.editReply(response).catch(() => {});
+        }
+        return interaction.reply({ ...response, flags: MessageFlags.Ephemeral }).catch(() => {});
+    }
+
+    return undefined;
 }
 
 module.exports = {
-    data: new SlashCommandBuilder()
-        .setName('customizar')
-        .setDescription('Personalize sua ficha de aventureiro.')
-        .setDMPermission(false),
-
-    async execute(interaction) {
-        const userId = interaction.user.id;
-        const { guildId } = interaction;
-        let collector;
-
-        try {
-            let profile = await getProfile(guildId, userId);
-            if (!profile) {
-                profile = await Profile.findOneAndUpdate(
-                    { guildId, userId },
-                    {
-                        $set: { username: interaction.user.username },
-                        $setOnInsert: { guildId, userId },
-                    },
-                    { new: true, upsert: true, setDefaultsOnInsert: true },
-                );
-            }
-
-            ensureCustomizations(profile);
-            await interaction.reply({
-                ...renderMainMenu(profile, interaction.user, interaction.client.user),
-                flags: 64,
-            });
-
-            const replyMessage = await interaction.fetchReply();
-            collector = replyMessage.createMessageComponentCollector({
-                filter: (componentInteraction) => componentInteraction.user.id === userId,
-                time: 300_000,
-            });
-
-            collector.on('collect', async (componentInteraction) => {
-                try {
-                    if (componentInteraction.customId === 'profile_custom') {
-                        const choice = componentInteraction.values[0];
-
-                        if (choice === 'color') {
-                            await componentInteraction.update(renderColorMenu(profile));
-                            return;
-                        }
-
-                        if (choice === 'crest') {
-                            await componentInteraction.update(renderCrestMenu(profile));
-                            return;
-                        }
-
-                        const customizations = ensureCustomizations(profile);
-                        const textModal = createTextModal(choice, interaction.id, customizations[choice]);
-                        await componentInteraction.showModal(textModal.modal);
-
-                        const modalInteraction = await componentInteraction.awaitModalSubmit({
-                            filter: (submission) => submission.customId === textModal.modalId
-                                && submission.user.id === userId,
-                            time: 60_000,
-                        });
-                        const maxLength = choice === 'title' ? 30 : 80;
-                        customizations[choice] = cleanInput(
-                            modalInteraction.fields.getTextInputValue(textModal.inputId),
-                            maxLength,
-                        );
-                        await saveProfileAppearance(profile);
-
-                        const label = choice === 'title' ? 'Epíteto' : 'Lema';
-                        const notice = customizations[choice]
-                            ? `✅ **${label} gravado nas crônicas.**`
-                            : `✅ **${label} removido da ficha.**`;
-                        await modalInteraction.update(
-                            renderMainMenu(profile, interaction.user, interaction.client.user, notice),
-                        );
-                        return;
-                    }
-
-                    if (componentInteraction.customId === 'profile_back') {
-                        await componentInteraction.update(
-                            renderMainMenu(profile, interaction.user, interaction.client.user),
-                        );
-                        return;
-                    }
-
-                    if (componentInteraction.customId === 'profile_color') {
-                        const selectedColor = componentInteraction.values[0];
-                        const option = COLOR_OPTIONS.find((item) => item.value === selectedColor);
-                        if (!option) {
-                            await componentInteraction.deferUpdate();
-                            return;
-                        }
-
-                        ensureCustomizations(profile).color = option.value;
-                        await saveProfileAppearance(profile);
-                        await componentInteraction.update(renderMainMenu(
-                            profile,
-                            interaction.user,
-                            interaction.client.user,
-                            `✅ **Estandarte tingido de ${option.name}.**`,
-                        ));
-                        return;
-                    }
-
-                    if (componentInteraction.customId === 'profile_crest') {
-                        const selectedCrest = componentInteraction.values[0];
-                        const option = CREST_OPTIONS.find((item) => item.value === selectedCrest);
-                        if (!option) {
-                            await componentInteraction.deferUpdate();
-                            return;
-                        }
-
-                        ensureCustomizations(profile).crest = option.value;
-                        await saveProfileAppearance(profile);
-                        await componentInteraction.update(renderMainMenu(
-                            profile,
-                            interaction.user,
-                            interaction.client.user,
-                            `✅ **Brasão de ${option.name} equipado.**`,
-                        ));
-                    }
-                } catch (error) {
-                    if (error.code !== 'InteractionCollectorError') {
-                        console.error('Erro em componente de customização:', error);
-                    }
-                }
-            });
-
-            collector.on('end', () => {
-                interaction.editReply({ components: [] }).catch(() => {});
-            });
-        } catch (error) {
-            collector?.stop();
-            console.error('Erro no comando /customizar:', error);
-            const response = { content: '❌ Não consegui abrir a forja de identidades.' };
-
-            if (interaction.replied || interaction.deferred) {
-                return interaction.followUp({ ...response, flags: 64 }).catch(() => {});
-            }
-            return interaction.reply({ ...response, flags: 64 }).catch(() => {});
-        }
-
-        return undefined;
-    },
-
+    openProfileCustomization,
+    PROFILE_IDLE_MS,
     COLOR_OPTIONS,
     CREST_OPTIONS,
     cleanInput,

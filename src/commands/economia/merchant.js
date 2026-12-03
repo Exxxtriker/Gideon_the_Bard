@@ -471,7 +471,7 @@ async function purchaseItem(purchase, dependencies = {}) {
     const stockLimit = getDailyStockLimit(guildId, dayKey, item.id);
 
     if (dayKey !== getDailyOfferKey()) {
-        return { status: 'expired', profile: await ProfileModel.findOne({ guildId, userId }) };
+        return { status: 'expired', profile: await ProfileModel.findOne({ userId }) };
     }
 
     try {
@@ -481,7 +481,7 @@ async function purchaseItem(purchase, dependencies = {}) {
             { $set: { stockLimit, purchasedCount: 1 } },
         );
 
-        return await withProfileLock(guildId, userId, () => connection.transaction(async (session) => {
+        return await withProfileLock(userId, () => connection.transaction(async (session) => {
             await StockModel.findOneAndUpdate(
                 {
                     _id: stockId,
@@ -511,7 +511,6 @@ async function purchaseItem(purchase, dependencies = {}) {
 
             const reward = getRewardName(item);
             const query = {
-                guildId,
                 userId,
                 money: { $gte: item.price },
             };
@@ -557,12 +556,12 @@ async function purchaseItem(purchase, dependencies = {}) {
                 };
             }
 
-            const profile = await ProfileModel.findOne({ guildId, userId }).session(session);
+            const profile = await ProfileModel.findOne({ userId }).session(session);
             if (ownsItem(profile, item)) throw createPurchaseError('owned');
             throw createPurchaseError('insufficient');
         }));
     } catch (error) {
-        const profile = await ProfileModel.findOne({ guildId, userId });
+        const profile = await ProfileModel.findOne({ userId });
         if (isDuplicateStockError(error)) return { status: 'sold', profile };
         if (['owned', 'insufficient'].includes(error.code)) {
             return { status: error.code, profile };
@@ -608,13 +607,13 @@ module.exports = {
         let busy = false;
 
         try {
-            let profile = await getProfile(guildId, userId);
+            let profile = await getProfile(userId);
             if (!profile) {
                 profile = await Profile.findOneAndUpdate(
-                    { guildId, userId },
+                    { userId },
                     {
                         $set: { username: interaction.user.username },
-                        $setOnInsert: { guildId, userId },
+                        $setOnInsert: { userId },
                     },
                     { new: true, upsert: true, setDefaultsOnInsert: true },
                 );

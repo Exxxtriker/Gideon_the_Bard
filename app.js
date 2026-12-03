@@ -23,6 +23,7 @@ const {
 } = require('./src/utils/lavalink');
 const activePlayers = require('./src/handlers/activePlayers');
 const { trackVoiceXp } = require('./src/utils/voiceXp');
+const { migrateGlobalProfiles } = require('./src/utils/globalProfileMigration');
 /* eslint-enable import/order */
 
 const MONGO_OPTIONS = { serverSelectionTimeoutMS: 10_000 };
@@ -164,6 +165,8 @@ async function start() {
             return;
         }
         registerRuntimeErrorSources({ databaseConnection: mongoose.connection });
+        await migrateGlobalProfiles(mongoose.connection);
+        if (shuttingDown) return;
         await loginWithRetry(client, token, {
             signal: startupAbortController.signal,
             onRetry: (error, retry) => writeErrorLog('RECOVERED_ERROR', [

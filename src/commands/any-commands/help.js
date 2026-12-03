@@ -19,7 +19,7 @@ const HELP_PAGES = [
             '',
             '**Progressão automática**',
             'Ganhe XP rolando dados, conversando, usando o bot e participando de calls elegíveis.',
-            'Perfis, moedas e estoques são separados por servidor.',
+            'Perfil, moedas e progresso acompanham você entre servidores. O estoque do mercador é local.',
             '',
             '**Como navegar**',
             'Use `◀️` e `▶️` para folhear este guia.',
@@ -32,7 +32,7 @@ const HELP_PAGES = [
         title: '🛡️ Perfil e economia',
         description: [
             '`/perfil` — Exibe sua ficha, nível, progresso de XP, moedas e Renome.',
-            '`/customizar` — Altera cor, título, lema e brasão da ficha.',
+            'Use **Personalizar** no /perfil para alterar cor, título, lema e brasão. Os controles expiram após 1 minuto sem uso.',
             '`/daily` — Resgata a recompensa diária de moedas.',
             '`/pagar` — Transfere moedas para outro jogador.',
             '`/mercador` — Abre as ofertas de relíquias, elixires de XP e tomos de Renome.',

@@ -15,7 +15,6 @@ module.exports = {
         await interaction.deferReply();
         try {
             const userId = interaction.user.id;
-            const { guildId } = interaction;
             const { username } = interaction.user;
 
             const now = new Date();
@@ -23,14 +22,13 @@ module.exports = {
             const reward = Math.floor(Math.random() * (DAILY_MAX - DAILY_MIN + 1)) + DAILY_MIN;
 
             await Profile.updateOne(
-                { guildId, userId },
-                { $set: { username }, $setOnInsert: { guildId, userId } },
+                { userId },
+                { $set: { username }, $setOnInsert: { userId } },
                 { upsert: true, setDefaultsOnInsert: true },
             );
 
             const profile = await Profile.findOneAndUpdate(
                 {
-                    guildId,
                     userId,
                     $or: [
                         { lastDaily: null },
@@ -45,7 +43,7 @@ module.exports = {
             );
 
             if (!profile) {
-                const existingProfile = await Profile.findOne({ guildId, userId });
+                const existingProfile = await Profile.findOne({ userId });
                 const remaining = Math.max(0, DAILY_COOLDOWN - (now - existingProfile.lastDaily));
                 const hours = Math.floor(remaining / (1000 * 60 * 60));
                 const minutes = Math.floor((remaining % (1000 * 60 * 60)) / (1000 * 60));
@@ -54,7 +52,7 @@ module.exports = {
                 const embed = new EmbedBuilder()
                     .setTitle('⏳ Daily já coletado!')
                     .setColor('#FF4500')
-                    .setDescription(`Você já coletou sua recompensa diária.\nTente novamente em **${hours}h ${minutes}m ${seconds}s**.`)
+                    .setDescription(`Você já coletou sua recompensa diária global.\nTente novamente em **${hours}h ${minutes}m ${seconds}s**.`)
                     .setFooter({ text: 'Volte amanhã para coletar novamente!' });
 
                 return interaction.editReply({ embeds: [embed] });

@@ -1,8 +1,7 @@
 const mongoose = require('mongoose');
 
 const profileSchema = new mongoose.Schema({
-    guildId: { type: String, required: true },
-    userId: { type: String, required: true },
+    userId: { type: String, required: true, unique: true },
     username: { type: String, required: true },
     points: { type: Number, default: 0 },
     level: { type: Number, default: 1 },
@@ -31,13 +30,12 @@ const profileSchema = new mongoose.Schema({
         commandAt: Date,
         messageAt: Date,
         diceAt: Date,
+        voiceAt: Date,
         voiceDay: String,
         voiceMinutes: Number,
     },
     lastDaily: { type: Date, default: null },
     lastInteraction: { type: Date, default: null },
-}, { timestamps: true });
-
-profileSchema.index({ guildId: 1, userId: 1 }, { unique: true });
+}, { timestamps: true, collection: 'globalprofiles' });
 
 module.exports = mongoose.model('Profile', profileSchema);

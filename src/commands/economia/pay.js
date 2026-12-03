@@ -17,7 +17,6 @@ async function transferCoins(transfer, dependencies = {}) {
     const ProfileModel = dependencies.ProfileModel || Profile;
     const connection = dependencies.connection || mongoose.connection;
     const {
-        guildId,
         payerId,
         payerUsername,
         recipientId,
@@ -34,7 +33,7 @@ async function transferCoins(transfer, dependencies = {}) {
 
     return connection.transaction(async (session) => {
         const payer = await ProfileModel.findOneAndUpdate(
-            { guildId, userId: payerId, money: { $gte: amount } },
+            { userId: payerId, money: { $gte: amount } },
             {
                 $inc: { money: -amount },
                 $set: { username: payerUsername },
@@ -47,11 +46,11 @@ async function transferCoins(transfer, dependencies = {}) {
         }
 
         const recipient = await ProfileModel.findOneAndUpdate(
-            { guildId, userId: recipientId },
+            { userId: recipientId },
             {
                 $inc: { money: amount },
                 $set: { username: recipientUsername },
-                $setOnInsert: { guildId, userId: recipientId },
+                $setOnInsert: { userId: recipientId },
             },
             {
                 new: true,
@@ -120,7 +119,6 @@ module.exports = {
 
         try {
             const result = await transferCoins({
-                guildId: interaction.guildId,
                 payerId: interaction.user.id,
                 payerUsername: interaction.user.username,
                 recipientId: recipient.id,
