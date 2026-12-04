@@ -16,6 +16,7 @@ const FORMATS = {
         label: 'Cartaz de procurado',
         name: 'Nome da pessoa procurada',
         text: 'Motivo da procura',
+        textLimit: 120,
         extra: 'Recompensa',
     },
     diario: {
@@ -31,7 +32,7 @@ function createForm(format, id) {
     const modal = new ModalBuilder().setCustomId(id).setTitle(format.label);
     const fields = [
         ['nome', format.name, 64, true],
-        ['texto', format.text, 2_000, true],
+        ['texto', format.text, format.textLimit ?? 2_000, true],
         ['titulo', format.title, 64, false],
         ['extra', format.extra, 60, false],
     ];
@@ -88,6 +89,13 @@ async function createDocument(interaction, kind, attachment, privateResult) {
         await modal.reply({ content: 'Preencha o nome e o texto do documento.', flags: MessageFlags.Ephemeral });
         return false;
     }
+    if (format.textLimit && data.text.length > format.textLimit) {
+        await modal.reply({
+            content: `Use até ${format.textLimit} caracteres no motivo da procura.`,
+            flags: MessageFlags.Ephemeral,
+        });
+        return false;
+    }
     await modal.deferReply(privateResult ? { flags: MessageFlags.Ephemeral } : {});
     if (sources.length) {
         try {
@@ -109,7 +117,9 @@ async function createDocument(interaction, kind, attachment, privateResult) {
             allowedMentions: { parse: [] },
         });
     } catch (error) {
-        if (error.code === 'DOCUMENT_PAGES_LIMIT') {
+        if (error.code === 'DOCUMENT_WANTED_REASON_LIMIT') {
+            await modal.editReply('O motivo não cabe no rodapé do cartaz. Use um texto mais curto.');
+        } else if (error.code === 'DOCUMENT_PAGES_LIMIT') {
             await modal.editReply('O texto passa de seis páginas. Reduza o conteúdo ou o número de quebras de linha.');
         } else {
             console.error('Erro ao gerar documento de campanha:', error);

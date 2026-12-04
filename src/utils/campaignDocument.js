@@ -76,10 +76,10 @@ function imageCover(ctx, image, x, y, width, height) {
 
 function drawIllustration(ctx, image, kind, theme) {
     const wanted = kind === 'procurado';
-    const width = wanted ? 315 : 672;
-    const height = wanted ? 264 : 206;
+    const width = wanted ? CONTENT_WIDTH : 672;
+    const height = wanted ? 485 : 206;
     const x = (WIDTH - width) / 2;
-    const y = wanted ? 255 : 308;
+    const y = wanted ? 180 : 308;
     ctx.fillStyle = '#b98c57';
     ctx.fillRect(x, y, width, height);
     if (image) imageCover(ctx, image, x, y, width, height);
@@ -90,12 +90,13 @@ function drawIllustration(ctx, image, kind, theme) {
         ctx.rect(-width / 2, -height / 2, width, height);
         ctx.clip();
         ctx.strokeStyle = '#60422f55';
-        for (let yOffset = -130; yOffset < 200; yOffset += 8) {
+        for (let yOffset = -height / 2; yOffset < height / 2 + 95; yOffset += 8) {
             ctx.beginPath();
             ctx.moveTo(-width / 2, yOffset);
             ctx.lineTo(width / 2, yOffset - 95);
             ctx.stroke();
         }
+        if (wanted) ctx.scale(2.2, 2.2);
         ctx.fillStyle = '#6a4830';
         ctx.fill(new Path2D('M-102 91 Q-88 47 -42 28 Q-58 4 -54 -26 Q-47 -77 0 -85 Q46 -76 54 -26 Q58 5 42 28 Q88 47 102 91 Z'));
         ctx.fillStyle = '#b98c57';
@@ -135,22 +136,53 @@ function drawReward(ctx, value, theme) {
     ctx.restore();
 }
 
-function drawWanted(ctx, data, theme, page, pages) {
-    const centerText = { align: 'center', color: theme.ink, width: 690 };
-    write(ctx, theme.label, WIDTH / 2, 143, {
-        ...centerText, size: 87, weight: 800, color: theme.accent,
+function drawWanted(ctx, data, theme) {
+    const centered = { align: 'center', color: theme.ink, weight: 800 };
+    write(ctx, theme.label, WIDTH / 2, 151, { ...centered, size: 124, width: 720 });
+    drawIllustration(ctx, data.image, data.kind, theme);
+
+    ctx.strokeStyle = theme.rule;
+    ctx.lineWidth = 1.6;
+    ctx.stroke(new Path2D('M108 723 H198 Q215 723 215 713 M792 723 H702 Q685 723 685 713'));
+    write(ctx, 'AUTORIDADES DO REINADO', WIDTH / 2, 727, {
+        ...centered, size: 28, color: theme.accent,
     });
-    write(ctx, data.name, WIDTH / 2, 209, { ...centerText, size: 58, weight: 700 });
-    if (page === 0) {
-        drawIllustration(ctx, data.image, data.kind, theme);
-        if (data.extra) drawReward(ctx, data.extra, theme);
-        printDivider(ctx, data.extra ? 679 : 552, theme.rule, data.kind);
+    write(ctx, data.name, WIDTH / 2, data.extra ? 800 : 845, {
+        ...centered, size: 74, width: CONTENT_WIDTH,
+    });
+
+    if (data.extra) {
+        ctx.save();
+        ctx.translate(0, 277);
+        drawReward(ctx, data.extra, theme);
+        ctx.restore();
     }
-    const headingY = data.extra ? 716 : 594;
-    write(ctx, 'MOTIVO DA PROCURA', X, page === 0 ? headingY : 302, {
-        size: 22, weight: 700, color: theme.accent,
+    printDivider(ctx, 951, theme.rule, data.kind);
+
+    const reason = data.text.replace(/\s+/gu, ' ').trim();
+    const width = 525;
+    let size = 18;
+    let lines = wrap(ctx, reason, width, size, 600);
+    while (lines.length > 4 && size > 14) {
+        size -= 1;
+        lines = wrap(ctx, reason, width, size, 600);
+    }
+    if (lines.length > 4) {
+        throw Object.assign(new Error('O motivo não cabe no cartaz.'), { code: 'DOCUMENT_WANTED_REASON_LIMIT' });
+    }
+
+    write(ctx, 'MOTIVO DA PROCURA', X, 978, { size: 16, weight: 800, color: theme.accent });
+    lines.forEach((line, index) => {
+        write(ctx, line, X, 999 + index * 19, {
+            size, weight: 600, color: theme.ink, width,
+        });
     });
-    if (pages > 1) write(ctx, [page + 1, pages].join('/'), WIDTH - X, 1056, { size: 20, align: 'right', color: theme.rule });
+
+    ctx.save();
+    ctx.translate(184, 247);
+    ctx.scale(0.75, 0.75);
+    drawWaxSeal(ctx, theme.accent);
+    ctx.restore();
 }
 
 function drawLetter(ctx, data, theme, page, pages) {
@@ -180,18 +212,21 @@ function drawLetter(ctx, data, theme, page, pages) {
     if (pages > 1) write(ctx, [page + 1, pages].join('/'), WIDTH - X, 1064, { size: 20, align: 'right', color: theme.rule });
 }
 
-function layout(data) {
-    if (data.kind === 'procurado') return data.extra ? [753, 353] : [643, 353];
-    return data.image ? [568, 331] : [331, 331];
-}
-
 async function renderCampaignDocument(data) {
     const theme = THEMES[data.kind];
     if (!theme) throw new Error('Formato de documento desconhecido.');
+    if (data.kind === 'procurado') {
+        const canvas = createCanvas(WIDTH, HEIGHT);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(campaignBackground(theme, data.kind, WIDTH, HEIGHT), 0, 0);
+        drawWanted(ctx, data, theme);
+        return [await canvas.encode('png')];
+    }
+
     const lines = wrap(createCanvas(1, 1).getContext('2d'), data.text, CONTENT_WIDTH);
-    const [firstY, nextY] = layout(data);
-    const lastY = data.kind === 'procurado' ? 1025 : 959;
-    const pageCapacity = (position) => Math.floor((lastY - position) / LINE_HEIGHT) + 1;
+    const firstY = data.image ? 568 : 331;
+    const nextY = 331;
+    const pageCapacity = (position) => Math.floor((959 - position) / LINE_HEIGHT) + 1;
     const pages = [lines.splice(0, pageCapacity(firstY))];
     while (lines.length && pages.length < MAX_PAGES) pages.push(lines.splice(0, pageCapacity(nextY)));
     if (lines.length) throw Object.assign(new Error('Documento longo demais.'), { code: 'DOCUMENT_PAGES_LIMIT' });
@@ -200,8 +235,7 @@ async function renderCampaignDocument(data) {
         const canvas = createCanvas(WIDTH, HEIGHT);
         const ctx = canvas.getContext('2d');
         ctx.drawImage(campaignBackground(theme, data.kind, WIDTH, HEIGHT), 0, 0);
-        if (data.kind === 'procurado') drawWanted(ctx, data, theme, page, pages.length);
-        else drawLetter(ctx, data, theme, page, pages.length);
+        drawLetter(ctx, data, theme, page, pages.length);
         const start = page === 0 ? firstY : nextY;
         if (data.kind === 'diario') {
             ctx.strokeStyle = '#8f785730';

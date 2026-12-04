@@ -3,10 +3,11 @@ const { createCanvas, Path2D } = require('@napi-rs/canvas');
 const pageBackgrounds = new Map();
 const PAPER = {
     pergaminho: 'M44 42 Q147 52 222 40 T410 43 Q619 48 842 38 L858 64 Q845 283 860 487 T853 822 L856 1084 Q659 1095 494 1083 '
-        + 'T193 1090 Q111 1081 48 1091 L37 1064 Q50 885 40 705 Q53 495 39 317 Q49 172 44 42 Z',
+        + 'T193 1090 Q151 1082 118 1087 L109 1078 L101 1089 Q75 1086 48 1091 L37 1064 Q46 970 44 930 L54 920 L44 915 '
+        + 'Q48 815 40 705 Q53 495 39 317 Q49 172 44 42 Z',
     procurado: 'M46 28 L130 35 L206 28 L314 33 L405 25 L493 32 L597 28 L691 37 L796 29 L856 35 L849 139 L859 219 L850 306 '
-        + 'L856 418 L847 564 L854 670 L848 815 L862 901 L852 1001 L859 1083 L785 1090 L657 1085 L562 1095 L423 1086 '
-        + 'L328 1093 L228 1084 L126 1093 L39 1087 L43 973 L33 852 L43 740 L36 632 L42 525 L32 423 L41 287 L37 145 Z',
+        + 'L856 418 L851 493 L838 506 L850 505 L847 564 L854 670 L848 815 L862 901 L852 1001 L859 1083 L785 1090 L657 1085 L562 1095 L423 1086 '
+        + 'L328 1093 L228 1084 L163 1090 L148 1078 L151 1091 L126 1093 L39 1087 L43 973 L33 852 L43 740 L36 632 L42 525 L32 423 L41 287 L37 145 Z',
 };
 
 function fill(ctx, shape, color) {
@@ -33,7 +34,7 @@ function rectangle(ctx, x, y, width, height, radius) {
     return result;
 }
 
-function drawTexture(ctx, width, height, kind) {
+function drawTexture(ctx, width, height) {
     let seed = 2738691;
     const next = () => {
         seed = (seed * 16_807) % 2_147_483_647;
@@ -48,18 +49,25 @@ function drawTexture(ctx, width, height, kind) {
         ctx.fillRect(x, y, 1 + (next() * (index % 9 ? 2.2 : 9)), 0.45 + next() * 1.45);
     }
 
-    if (kind !== 'diario') {
-        const stains = kind === 'pergaminho'
-            ? [[90, 221, 138], [821, 873, 208], [306, 1090, 188], [835, 96, 75]]
-            : [[27, 374, 204], [837, 966, 126], [255, 33, 114], [761, 74, 98]];
-        for (const [x, y, radius] of stains) {
-            const stain = ctx.createRadialGradient(x, y, 4, x, y, radius);
-            stain.addColorStop(0, '#773d225f');
-            stain.addColorStop(0.63, '#824d2223');
-            stain.addColorStop(1, '#824d2200');
-            ctx.fillStyle = stain;
-            ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-        }
+    const stains = [
+        [25, 155, 180], [864, 330, 145], [68, 835, 150], [829, 1003, 175],
+        [276, 1095, 158], [704, 42, 128], [222, 615, 148], [701, 796, 120],
+    ];
+    for (const [x, y, radius] of stains) {
+        const stain = ctx.createRadialGradient(x, y, 4, x, y, radius);
+        stain.addColorStop(0, '#713b2380');
+        stain.addColorStop(0.57, '#98633436');
+        stain.addColorStop(1, '#98633400');
+        ctx.fillStyle = stain;
+        ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    }
+
+    for (let index = 0; index < 1_400; index += 1) {
+        const x = next() * width;
+        const y = next() * height;
+        const nearEdge = Math.min(x, width - x, y, height - y) < 135;
+        const size = 0.6 + next() * (nearEdge ? 4 : 1.8);
+        dot(ctx, x, y, size, nearEdge ? '#69381931' : '#8d542318');
     }
 }
 
@@ -89,6 +97,27 @@ function foldEdges(ctx) {
     bottom.addColorStop(1, '#523020b0');
     ctx.fillStyle = bottom;
     ctx.fillRect(32, 1048, 835, 44);
+}
+
+function drawPaperWear(ctx, sheet) {
+    ctx.save();
+    ctx.strokeStyle = '#783d248c';
+    ctx.shadowColor = '#7b4529b0';
+    ctx.shadowBlur = 18;
+    ctx.lineWidth = 9;
+    ctx.stroke(sheet);
+    ctx.restore();
+
+    for (const y of [371, 788]) {
+        const fold = ctx.createLinearGradient(0, y - 13, 0, y + 15);
+        fold.addColorStop(0, '#75422300');
+        fold.addColorStop(0.45, '#75422330');
+        fold.addColorStop(0.52, '#6a361f43');
+        fold.addColorStop(0.61, '#fff3ca65');
+        fold.addColorStop(1, '#fff3ca00');
+        ctx.fillStyle = fold;
+        ctx.fillRect(0, y - 13, ctx.canvas.width, 28);
+    }
 }
 
 function drawCover(ctx) {
@@ -135,36 +164,28 @@ function drawWantedTacks(ctx) {
 }
 
 function drawBackground(ctx, theme, kind, width, height) {
-    const board = ctx.createLinearGradient(0, 0, width, height);
-    board.addColorStop(0, '#513328');
-    board.addColorStop(0.52, '#322027');
-    board.addColorStop(1, '#221b23');
-    ctx.fillStyle = board;
-    ctx.fillRect(0, 0, width, height);
     if (kind === 'diario') drawCover(ctx);
-    else {
-        for (let y = 0; y < height; y += 9) {
-            stroke(ctx, `M0 ${y} Q176 ${y - 15} 360 ${y + 8} T900 ${y}`, '#d79e5f13');
-        }
-    }
 
     const paper = ctx.createRadialGradient(395, 465, 65, 455, 515, 696);
     paper.addColorStop(0, theme.paper);
     paper.addColorStop(0.67, theme.paper);
-    paper.addColorStop(0.89, kind === 'diario' ? '#d9c49a' : '#d7b179');
+    paper.addColorStop(0.89, kind === 'diario' ? '#cab182' : '#ca9d65');
     paper.addColorStop(1, theme.edge);
     const sheet = kind === 'diario' ? rectangle(ctx, 62, 36, 772, 1053, 21) : new Path2D(PAPER[kind]);
     ctx.save();
-    ctx.shadowColor = '#0e0b11b3';
-    ctx.shadowBlur = 21;
-    ctx.shadowOffsetY = 8;
+    if (kind === 'diario') {
+        ctx.shadowColor = '#0e0b11b3';
+        ctx.shadowBlur = 21;
+        ctx.shadowOffsetY = 8;
+    }
     ctx.fillStyle = paper;
     ctx.fill(sheet);
     ctx.restore();
 
     ctx.save();
     ctx.clip(sheet);
-    drawTexture(ctx, width, height, kind);
+    drawTexture(ctx, width, height);
+    drawPaperWear(ctx, sheet);
     if (kind === 'pergaminho') foldEdges(ctx);
     ctx.restore();
     ctx.strokeStyle = '#72472c89';
