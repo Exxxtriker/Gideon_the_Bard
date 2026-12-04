@@ -1,5 +1,5 @@
-const path = require('node:path');
-const { createCanvas, GlobalFonts, loadImage } = require('@napi-rs/canvas');
+const { createCanvas, loadImage } = require('@napi-rs/canvas');
+const { FONTS } = require('./canvasFonts');
 const { drawProfileCrest } = require('./profileCrests');
 
 const WIDTH = 960;
@@ -7,14 +7,6 @@ const HEIGHT = 600;
 const GOLD = '#e9c988';
 const IVORY = '#fff3d9';
 const MUTED = '#cec0a9';
-const fontDirectory = path.join(__dirname, '..', 'assets', 'fonts', 'alegreya');
-GlobalFonts.registerFromPath(path.join(fontDirectory, 'Alegreya[wght].ttf'));
-GlobalFonts.registerFromPath(path.join(fontDirectory, 'Alegreya-Italic[wght].ttf'));
-
-const FONTS = {
-    serif: '"Alegreya", "Georgia", serif',
-    sans: '"Segoe UI", "Liberation Sans", sans-serif',
-};
 const avatars = new Map();
 
 function getAvatar(user) {

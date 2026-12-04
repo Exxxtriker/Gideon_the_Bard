@@ -83,6 +83,12 @@ O mercador renova seu estoque à **00:00 no horário de Brasília**. Cada oferta
 
 Na primeira inicialização com perfis globais, o Gideon soma XP, Renome e saldos dos perfis antigos, reúne emblemas e relíquias e conserva a aparência do perfil mais avançado. Os registros antigos ficam preservados.
 
+### Documentos de campanha
+
+Use `/documentos` e escolha **Pergaminho**, **Cartaz de procurado** ou **Diário**. O formulário pede o nome e o texto.
+A opção `imagem` aceita retratos e ilustrações PNG, JPG ou WebP de até 4 MB. Marque `privado` para ver o resultado só você.
+O Gideon entrega o documento como imagem PNG e divide textos longos em até seis páginas.
+
 ### Motor de dados do Gideon
 
 O `/roll` e a detecção no chat compartilham o mesmo interpretador de expressões. Os sorteios usam `crypto.randomInt`. O texto da descrição deve vir separado da expressão por um espaço.
