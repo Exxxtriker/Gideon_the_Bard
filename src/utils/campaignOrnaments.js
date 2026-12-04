@@ -139,6 +139,12 @@ function drawCover(ctx) {
     ctx.fill(rectangle(ctx, 57, 54, 790, 1050, 20));
     ctx.fillStyle = '#a88254';
     ctx.fill(rectangle(ctx, 60, 56, 776, 1041, 18));
+    stroke(ctx, 'M84 1094 Q336 1100 798 1094 M872 83 V1046', '#dab98a8c', 1.15);
+    stroke(ctx, 'M78 1098 Q376 1105 809 1098 M876 94 V1042', '#d5ad7877', 0.75);
+    for (const [x, y] of [[47, 42], [852, 42], [47, 1080], [852, 1080]]) {
+        stroke(ctx, `M${x} ${y - 10} l7 10 -7 10 -7 -10 Z`, '#d6af79b0', 1.1);
+        dot(ctx, x, y, 2, '#e6c288');
+    }
 }
 
 function drawBookmark(ctx) {
@@ -152,6 +158,8 @@ function drawBookmark(ctx) {
     stroke(ctx, 'M721 39 V137 L746 121 L771 137 V38', '#d9bd82a0', 1);
     fill(ctx, 'M746 65 L752 79 L766 85 L752 90 L746 104 L740 90 L727 85 L740 79 Z', '#e9cb88');
     dot(ctx, 746, 85, 4, '#855f70');
+    stroke(ctx, 'M726 112 H766 M731 117 H761 M733 54 Q746 43 759 54', '#dab47ba6', 1);
+    stroke(ctx, 'M726 41 V126 M766 41 V126', '#cca66b9e', 0.8);
 }
 
 function drawWantedTacks(ctx) {
@@ -161,6 +169,51 @@ function drawWantedTacks(ctx) {
         dot(ctx, x - 1.5, y - 1.8, 3.2, '#ddba7f');
         stroke(ctx, `M${x - 3} ${y + 2} l5 -5`, '#603a24', 1);
     }
+}
+
+function drawScrollEngraving(ctx) {
+    const rule = '#8e4c3280';
+    stroke(ctx, 'M76 166 V960 M824 166 V960 M223 76 H677 M223 1054 H677', rule, 0.9);
+    stroke(ctx, 'M235 82 H665 M235 1048 H665', '#a6643e55', 0.8);
+    for (const x of [76, 824]) {
+        for (const y of [303, 562, 821]) {
+            fill(ctx, `M${x} ${y - 6} l3 6 -3 6 -3 -6 Z`, rule);
+        }
+    }
+
+    ctx.save();
+    ctx.translate(450, 755);
+    const watermark = '#99573224';
+    stroke(ctx, 'M0 -68 A68 68 0 1 1 0 68 A68 68 0 1 1 0 -68 Z', watermark, 1.3);
+    stroke(ctx, 'M0 -55 A55 55 0 1 1 0 55 A55 55 0 1 1 0 -55 Z', watermark, 0.9);
+    stroke(
+        ctx,
+        'M0 -82 L12 -15 L57 -57 L16 -12 L82 0 L16 12 L57 57 L12 16 L0 82 L-12 16 L-57 57 L-16 12 L-82 0 L-16 -12 L-57 -57 L-12 -15 Z',
+        watermark,
+        1.2,
+    );
+    stroke(ctx, 'M0 -39 L8 -8 L39 0 L8 8 L0 39 L-8 8 L-39 0 L-8 -8 Z', watermark, 1.1);
+    ctx.restore();
+
+    stroke(ctx, 'M130 970 H642 M130 974 H253 M519 974 H642', '#89503668', 1);
+}
+
+function drawDiaryEngraving(ctx) {
+    const rule = '#67476457';
+    stroke(ctx, 'M83 174 V984 M90 174 V984 M816 174 V984', rule, 0.9);
+    stroke(ctx, 'M84 87 Q84 72 99 71 H676 M799 71 Q816 71 816 89 V174', '#9a744f88', 1);
+    stroke(ctx, 'M108 970 H792 M108 974 H752', rule, 0.9);
+    stroke(ctx, 'M108 1038 H394 M506 1038 H792 M132 1043 H380 M520 1043 H768', '#86614c80', 0.9);
+    stroke(ctx, 'M404 1038 Q421 1019 442 1037 Q420 1049 404 1038 Z M496 1038 Q479 1019 458 1037 Q480 1049 496 1038 Z', rule, 1.2);
+    fill(ctx, 'M450 1030 L456 1038 L450 1046 L444 1038 Z', '#67476496');
+
+    ctx.save();
+    ctx.translate(711, 890);
+    ctx.rotate(0.18);
+    const watermark = '#62466a28';
+    stroke(ctx, 'M-29 59 Q11 0 42 -69 Q-28 -54 -25 13 L-13 22 M-24 14 Q0 7 21 -11 Q37 -32 42 -69', watermark, 1.6);
+    stroke(ctx, 'M-20 1 L-25 -20 M-9 -13 L-13 -35 M4 -35 L3 -49 M-10 -6 L19 -14 M4 -26 L29 -30 M17 -47 L36 -51', watermark, 1.1);
+    ctx.restore();
 }
 
 function drawBackground(ctx, theme, kind, width, height) {
@@ -197,6 +250,7 @@ function drawBackground(ctx, theme, kind, width, height) {
     ctx.lineWidth = kind === 'procurado' ? 2.5 : 1;
     ctx.stroke(rectangle(ctx, ...frame, kind === 'diario' ? 13 : 3));
     if (kind === 'diario') {
+        drawDiaryEngraving(ctx);
         drawBookmark(ctx);
         for (let y = 176; y < 1050; y += 68) {
             stroke(ctx, `M60 ${y} q11 7 14 -5`, '#836248', 2.1);
@@ -204,6 +258,7 @@ function drawBackground(ctx, theme, kind, width, height) {
         }
     } else if (kind === 'procurado') drawWantedTacks(ctx);
     else {
+        drawScrollEngraving(ctx);
         borderCorner(ctx, 65, 66, 1, 1, '#8e4c32bc');
         borderCorner(ctx, 835, 66, -1, 1, '#8e4c32bc');
         borderCorner(ctx, 65, 1063, 1, -1, '#8e4c32bc');
@@ -222,14 +277,17 @@ function campaignBackground(theme, kind, width, height) {
 
 function printDivider(ctx, y, color, kind) {
     if (kind === 'diario') {
-        stroke(ctx, `M108 ${y} H792`, color);
-        stroke(ctx, `M108 ${y + 4} H459`, '#a5805966');
+        stroke(ctx, `M108 ${y} H422 M478 ${y} H792`, color, 1.2);
+        stroke(ctx, `M108 ${y + 4} H408 M492 ${y + 4} H792`, '#a5805966');
+        stroke(ctx, `M424 ${y} q13 -11 26 0 q13 11 26 0 M424 ${y} q13 11 26 0 q13 -11 26 0`, color, 1.3);
+        dot(ctx, 450, y, 3.2, color);
         return;
     }
     ctx.save();
     ctx.translate(450, y);
     stroke(ctx, 'M-342 0 H-31 M31 0 H342', color, kind === 'procurado' ? 2 : 1.4);
     if (kind === 'procurado') stroke(ctx, 'M-342 5 H-42 M42 5 H342', color, 0.75);
+    else stroke(ctx, 'M-335 5 H-67 Q-53 5 -43 9 M335 5 H67 Q53 5 43 9', color, 0.85);
     fill(ctx, 'M0 -8 L15 0 L0 8 L-15 0 Z M-24 -3 L-20 0 L-24 3 L-28 0 Z M24 -3 L28 0 L24 3 L20 0 Z', color);
     ctx.restore();
 }
