@@ -62,6 +62,25 @@ function imageDimensions(buffer) {
     return [];
 }
 
+function pngWithoutProvenance(buffer) {
+    if (!buffer.subarray(0, 8).equals(PNG_HEADER)) return buffer;
+
+    const chunks = [PNG_HEADER];
+    let offset = PNG_HEADER.length;
+    let removed = false;
+    while (offset + 12 <= buffer.length) {
+        const length = buffer.readUInt32BE(offset);
+        const end = offset + 12 + length;
+        if (end > buffer.length) break;
+        const type = buffer.toString('ascii', offset + 4, offset + 8);
+        if (type === 'caBX') removed = true;
+        else chunks.push(buffer.subarray(offset, end));
+        if (type === 'IEND' && length === 0) return removed ? Buffer.concat(chunks) : buffer;
+        offset = end;
+    }
+    throw new Error('Arquivo PNG incompleto.');
+}
+
 async function readImage(url) {
     const response = await fetch(url, { signal: AbortSignal.timeout(5_000), redirect: 'error' });
     if (!response.ok || !response.body || Number(response.headers.get('content-length')) > IMAGE_LIMIT) {
@@ -82,7 +101,12 @@ async function readImage(url) {
         throw new Error('Formato de imagem inválido ou dimensões acima do limite.');
     }
     const { loadImage } = require('@napi-rs/canvas');
-    const image = await loadImage(bytes);
+    const withoutProvenance = pngWithoutProvenance(bytes);
+    const image = await loadImage(bytes).catch((error) => {
+        // O Canvas pode rejeitar PNGs com metadados de procedência C2PA.
+        if (withoutProvenance === bytes) throw error;
+        return loadImage(withoutProvenance);
+    });
     if (!image.width || !image.height || image.width * image.height > PIXEL_LIMIT) throw new Error('Dimensões inválidas.');
     return image;
 }

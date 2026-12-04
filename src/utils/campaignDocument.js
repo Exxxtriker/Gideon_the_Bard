@@ -62,15 +62,19 @@ function wrap(ctx, value, width, size = 28, weight = 400) {
     });
 }
 
-function imageCover(ctx, image, x, y, width, height) {
-    const scale = Math.max(width / image.width, height / image.height);
+function drawFittedImage(ctx, image, x, y, width, height, fit) {
+    const inset = fit === 'contain' ? 12 : 0;
+    const scaleX = (width - 2 * inset) / image.width;
+    const scaleY = (height - 2 * inset) / image.height;
+    const scale = fit === 'contain' ? Math.min(scaleX, scaleY) : Math.max(scaleX, scaleY);
     const w = image.width * scale;
     const h = image.height * scale;
     ctx.save();
     ctx.beginPath();
     ctx.rect(x, y, width, height);
     ctx.clip();
-    ctx.drawImage(image, x + (width - w) / 2, y + (height - h) / 2, w, h);
+    const top = fit === 'contain' ? y + height - h : y + (height - h) / 2;
+    ctx.drawImage(image, x + (width - w) / 2, top, w, h);
     ctx.restore();
 }
 
@@ -82,7 +86,7 @@ function drawIllustration(ctx, image, kind, theme) {
     const y = wanted ? 180 : 308;
     ctx.fillStyle = '#b98c57';
     ctx.fillRect(x, y, width, height);
-    if (image) imageCover(ctx, image, x, y, width, height);
+    if (image) drawFittedImage(ctx, image, x, y, width, height, wanted ? 'contain' : 'cover');
     else {
         ctx.save();
         ctx.translate(x + width / 2, y + height / 2);
