@@ -1,5 +1,5 @@
 /* eslint-disable max-len */
-const { Events } = require('discord.js');
+const { Events, MessageFlags } = require('discord.js');
 const { addInteraction, checkEmblems } = require('../utils/profileManager');
 
 module.exports = {
@@ -32,6 +32,18 @@ module.exports = {
         };
 
         if (!interaction.isChatInputCommand()) {
+            const schedule = interaction.client.commands.get('marcar');
+            if (interaction.isButton?.() && schedule && interaction.customId?.startsWith(schedule.buttonPrefix)) {
+                try {
+                    await schedule.handleButton(interaction);
+                } catch (error) {
+                    console.error('Erro ao processar confirmação de mesa:', error);
+                    const response = { content: 'Não consegui processar esta resposta agora. Tente novamente.', flags: MessageFlags.Ephemeral };
+                    const respond = interaction.deferred ? 'followUp' : 'reply';
+                    await interaction[respond](response).catch(() => {});
+                }
+                return;
+            }
             if (interaction.isButton?.() && interaction.customId?.startsWith('gideon_profile:')) {
                 try {
                     const accepted = await interaction.client.commands.get('perfil')?.handleButton(interaction);

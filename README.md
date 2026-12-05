@@ -8,7 +8,7 @@
 ┗┛┗┗┻┗ ┗┛┛┗   ┻ ┛┗┗   ┗┛┗┻┛ ┗┻
 ```
 
-Gideon é um bot multitarefa para Discord criado para acompanhar campanhas de RPG. Ele reúne música, Soundpad, rolagem de dados e perfis com progressão compartilhada entre servidores.
+Gideon é um bot multitarefa para Discord criado para acompanhar campanhas de RPG. Ele reúne música, Soundpad, rolagem de dados, documentos de campanha, agenda de mesas e perfis com progressão compartilhada entre servidores.
 
 ## Recursos principais
 
@@ -21,6 +21,8 @@ Gideon é um bot multitarefa para Discord criado para acompanhar campanhas de RP
 - XP e Renome por atividade, progressão de nível e moedas pela recompensa diária.
 - Perfil, XP, Renome, saldo e resgate diário compartilhados entre servidores. O estoque do mercador é local.
 - Mercador com estoque diário aleatório de 1 a 6 unidades por oferta e servidor.
+- Documentos de campanha ilustrados em PNG com papel envelhecido e fundo transparente.
+- Agendamento de sessões com convites por DM e painel privado de presença para o mestre.
 - Carrossel para navegar pelo manual do bot.
 - Registro de erros em `logs/log.txt`, com ocultação dos valores conhecidos das credenciais.
 - Status personalizado rotativo e painel medieval no terminal.
@@ -85,9 +87,26 @@ Na primeira inicialização com perfis globais, o Gideon soma XP, Renome e saldo
 
 ### Documentos de campanha
 
-Use `/documentos` e escolha **Pergaminho**, **Cartaz de procurado** ou **Diário**. O formulário pede o nome e o texto.
-A opção `imagem` aceita retratos e ilustrações PNG, JPG ou WebP de até 4 MB. Marque `privado` para ver o resultado só você.
-O Gideon entrega o documento como imagem PNG e divide textos longos em até seis páginas.
+Use `/documentos` e escolha um formato em `tipo`. O formulário abre com os campos próprios do documento.
+
+| Formato | O que você pode preencher |
+| --- | --- |
+| **Pergaminho** | Destinatário e mensagem, com título e assinatura opcionais. |
+| **Cartaz de procurado** | Nome da pessoa, motivo de até **120 caracteres** e recompensa opcional. Sai em uma única folha. |
+| **Diário** | Autor e relato da sessão, com título e data opcionais. |
+
+A opção `imagem` aceita PNG, JPG ou WebP de até **4 MiB e 10 megapixels**. Use `privado` para receber o resultado visível só para você.
+Os documentos saem em PNG com papel envelhecido e fundo externo transparente. Pergaminhos e diários aceitam até **2.000 caracteres** e podem ocupar até seis páginas.
+
+### Agenda de mesas
+
+Use `/marcar` no servidor para informar o nome da mesa, o sistema e o início. Preencha a data e a hora no formato **DD/MM/AAAA HH:mm**, no horário de Brasília. Selecione de **1 a 10 jogadores** do servidor. O banner é opcional e aceita PNG, JPG ou WebP de até **4 MiB e 10 megapixels**.
+
+- **Jogador** — recebe em DM o cartão da sessão com os botões **Vou participar** e **Não vou**. O cartão destaca a resposta escolhida, que pode ser alterada até o início da sessão.
+- **Mestre** — recebe em DM um painel com a lista de presença, o total de confirmações e as falhas de entrega. O painel muda a cada resposta e tem o botão **Atualizar lista**.
+
+Nos dois cartões, o banner, as informações da sessão e os botões ficam juntos. O Discord exibe o horário no fuso de quem lê. As confirmações ficam salvas no MongoDB e continuam disponíveis após reiniciar o bot.
+Se a DM do mestre estiver indisponível, o Gideon avisa no comando e interrompe o envio dos convites.
 
 ### Motor de dados do Gideon
 

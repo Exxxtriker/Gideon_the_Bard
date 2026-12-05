@@ -42,6 +42,16 @@ const HELP_PAGES = [
         ].join('\n'),
     },
     {
+        id: 'agenda',
+        title: '📅 Agenda de mesas',
+        description: [
+            '/marcar — Agenda uma sessão e convida até **10 jogadores** por DM.',
+            'Informe o nome, o sistema e o início em **DD/MM/AAAA HH:mm** (Brasília). O banner é opcional.',
+            'Os jogadores podem confirmar ou recusar até o início da sessão.',
+            'O mestre recebe um painel privado com as respostas e os convites que não foram entregues.',
+        ].join('\n'),
+    },
+    {
         id: 'documentos',
         title: '📜 Documentos de campanha',
         description: [
