@@ -48,7 +48,7 @@ Gideon é um bot multitarefa para Discord criado para acompanhar campanhas de RP
 | Fila do servidor | **Até 1.000 faixas**, incluindo a atual. Se a lista não couber no espaço livre, o pedido é recusado. |
 | Busca pelo nome ou link de vídeo individual do YouTube | **1 faixa** por pedido. |
 | Playlist do YouTube | Até **6 páginas** por padrão, cerca de **600 faixas** quando o YouTube retorna 100 por página. O total depende do que o plugin consegue carregar. [Configuração do Lavalink](https://lavalink.dev/configuration/config/file) |
-| Mix do YouTube | Até **50 faixas** das recomendações retornadas. |
+| Mix do YouTube | Até **50 faixas**. Se um Mix personalizado (RDMM) falhar, o Gideon tenta o Mix padrão para o mesmo vídeo. Se apenas o vídeo carregar, ele entra na fila com um aviso no Discord. |
 | Playlist do Spotify | O LavaSrc está configurado para **até 10 páginas**, dentro do limite de **1.000 faixas** da fila. Listas e APIs podem retornar menos. A consulta pública alternativa pode ficar nas primeiras **100 faixas** quando o token de consulta não está disponível. [LavaSrc 4.8.3](https://github.com/topi314/LavaSrc/blob/4.8.3/README.md#configuration) |
 | Playlist ou set do SoundCloud | Adiciona as faixas retornadas pelo Lavalink, dentro do espaço livre na fila. |
 

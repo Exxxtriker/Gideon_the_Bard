@@ -609,8 +609,45 @@ async function findSoundCloudMirror(client, identifier, user) {
     };
 }
 
+async function loadYouTubeMixSongs(client, youtube, user) {
+    const playlistVideoId = youtube.playlistId.match(/^RD(?:MM)?([A-Za-z0-9_-]{11})$/u)?.[1];
+    const videoId = /^[A-Za-z0-9_-]{11}$/u.test(youtube.videoId ?? '') ? youtube.videoId : playlistVideoId;
+    const videoUrl = videoId ? `https://www.youtube.com/watch?v=${videoId}` : null;
+    const original = videoUrl ? `${videoUrl}&list=${youtube.playlistId}` : youtube.url;
+    const requests = [{ url: original, singleVideo: false }];
+    if (videoUrl) {
+        if (youtube.playlistId.startsWith('RDMM')) {
+            requests.push({ url: `${videoUrl}&list=RD${videoId}`, singleVideo: false });
+        }
+        requests.push({ url: videoUrl, singleVideo: true });
+    }
+
+    let sourceError;
+    for (const { url, singleVideo } of requests) {
+        // As alternativas só são consultadas quando a tentativa anterior falha ou vem vazia.
+        let tracks = [];
+        try {
+            tracks = await loadPlayableLavalinkTracks(client, url, 'YouTube'); // eslint-disable-line no-await-in-loop
+        } catch (error) {
+            if (error.code !== 'LAVALINK_LOAD_FAILED') throw error;
+            sourceError = error;
+        }
+        if (tracks.length) {
+            const songs = tracks.slice(0, singleVideo ? 1 : MAX_YOUTUBE_MIX_SIZE)
+                .map((track) => songFromLavalink(track, 'YouTube', user));
+            if (singleVideo) songs[0].youtubeMixFallback = true;
+            return songs;
+        }
+    }
+
+    throw Object.assign(new Error('O YouTube não retornou faixas para este Mix. Tente outro Mix ou um link de vídeo.', {
+        cause: sourceError,
+    }), { code: 'LAVALINK_NO_TRACKS' });
+}
+
 async function getLavalinkQueueSongs(client, query, platform, user) {
     const youtube = platform === 'YouTube' ? parseYouTubeRequest(query) : null;
+    if (youtube?.type === 'mix') return loadYouTubeMixSongs(client, youtube, user);
     const search = !/^https:\/\//i.test(query);
     let identifier = query;
     if (youtube?.type === 'video') {
@@ -642,7 +679,6 @@ async function getLavalinkQueueSongs(client, query, platform, user) {
     let selected = tracks;
     if (search) selected = [pickTrackForSearch(tracks, query)];
     else if (youtube?.type === 'video') selected = tracks.slice(0, 1);
-    if (youtube?.type === 'mix') selected = tracks.slice(0, MAX_YOUTUBE_MIX_SIZE);
     if (selected.length > MAX_MUSIC_QUEUE_SIZE) {
         throw Object.assign(new Error('A fila aceita no máximo 1.000 faixas.'), { code: 'MUSIC_QUEUE_FULL' });
     }
@@ -1498,7 +1534,9 @@ module.exports = {
             await ensurePlayerMessage(interaction);
 
             await enqueueSongs(interaction.guild, voiceChannel, songs);
-            await dismissReply(interaction);
+            if (songs[0].youtubeMixFallback) {
+                await interaction.editReply('⚠️ O Mix não abriu. Adicionei apenas o vídeo do link.');
+            } else await dismissReply(interaction);
         } catch (error) {
             if (!guildQueues.has(guildId) && pendingPlayRequests.get(guildId) === 1) {
                 await closePlayerMessage(guildId);
