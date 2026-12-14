@@ -26,6 +26,7 @@ const MUSIC_VOLUME_STEP = 10;
 const MAX_MUSIC_VOLUME = 150;
 const MAX_MUSIC_QUEUE_SIZE = 1_000;
 const MAX_MUSIC_HISTORY_SIZE = 100;
+const HISTORY_EMOJI = Object.freeze({ id: '1582102425085415444', name: 'history' });
 const MAX_YOUTUBE_MIX_SIZE = 50;
 const MAX_VOICE_STATUS_LENGTH = 500;
 function getQueueVoiceChannelId(queue) {
@@ -768,7 +769,7 @@ function createRows(guildId) {
                 .setDisabled(!canSeek),
             new ButtonBuilder().setCustomId('music_queue').setEmoji({ id: '1577065152937984083' }).setLabel('Fila')
                 .setStyle(ButtonStyle.Secondary),
-            new ButtonBuilder().setCustomId('music_history').setEmoji('🕰️').setLabel('Historico')
+            new ButtonBuilder().setCustomId('music_history').setEmoji(HISTORY_EMOJI).setLabel('Historico')
                 .setStyle(ButtonStyle.Secondary),
             new ButtonBuilder().setCustomId('music_stop').setEmoji({ id: '1577066030705152254' }).setLabel('Encerrar')
                 .setStyle(ButtonStyle.Danger),
@@ -1625,6 +1626,7 @@ module.exports = {
     toggleQueueAutoplay,
     adjustQueuePlayback,
     PLATFORM_EMOJIS,
+    HISTORY_EMOJI,
     prefetchNextSong,
     resolveSpotify,
 };

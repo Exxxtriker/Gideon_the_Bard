@@ -4,7 +4,7 @@ const {
     SeparatorBuilder, StringSelectMenuBuilder, TextDisplayBuilder, escapeMarkdown, parseEmoji,
 } = require('discord.js');
 const {
-    enqueueSongs, guildQueues, getPlatformIcon, getQueueVoiceChannelId, getSongPlatform, prioritizeQueuedSong,
+    HISTORY_EMOJI, enqueueSongs, guildQueues, getPlatformIcon, getQueueVoiceChannelId, getSongPlatform, prioritizeQueuedSong,
 } = require('../commands/music/play');
 const { guardComponentHandler } = require('../utils/componentHandler');
 
@@ -27,9 +27,10 @@ function songName(song, maxLength = 45) {
 }
 
 function createQueuePanel(history) {
+    const title = history ? `## <:${HISTORY_EMOJI.name}:${HISTORY_EMOJI.id}> Historico` : '## 📜 Pergaminho das Baladas';
     return new ContainerBuilder()
         .setAccentColor(0x71385E)
-        .addTextDisplayComponents(new TextDisplayBuilder().setContent(history ? '## 🕰️ Historico' : '## 📜 Pergaminho das Baladas'))
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(title))
         .addSeparatorComponents(new SeparatorBuilder());
 }
 
