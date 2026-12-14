@@ -66,6 +66,8 @@ Aceita os formatos `youtu.be`, `/watch`, Shorts, `/live`, `/embed` e links do Yo
 
 O **Salão das Canções** mostra a faixa atual e o estado da fila. O volume vai de **0% a 150%** em passos de 10 pontos. Os botões **−10s** e **+10s** funcionam em faixas que permitem navegar no áudio. O **Autoplay** começa desligado e, quando ativado, busca uma música relacionada ao fim da fila.
 
+O botão **Historico** mostra até **100 faixas tocadas** na sessão atual, da mais recente à mais antiga. Selecione uma para adicioná-la ao fim da fila.
+
 No botão **Fila**, abra o **Pergaminho das Baladas** e selecione uma faixa para tocar imediatamente. A faixa interrompida vai para o histórico e as demais mantêm a ordem. Com a repetição de uma faixa ativa, a prioridade toca uma vez antes de seguir a fila.
 
 ### RPG, perfil e economia

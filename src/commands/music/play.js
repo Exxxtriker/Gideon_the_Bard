@@ -768,6 +768,8 @@ function createRows(guildId) {
                 .setDisabled(!canSeek),
             new ButtonBuilder().setCustomId('music_queue').setEmoji({ id: '1577065152937984083' }).setLabel('Fila')
                 .setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder().setCustomId('music_history').setEmoji('🕰️').setLabel('Historico')
+                .setStyle(ButtonStyle.Secondary),
             new ButtonBuilder().setCustomId('music_stop').setEmoji({ id: '1577066030705152254' }).setLabel('Encerrar')
                 .setStyle(ButtonStyle.Danger),
             new ButtonBuilder().setCustomId('music_seek_forward').setEmoji({ id: '1577064831318757406' }).setLabel('+10s')
@@ -1288,6 +1290,7 @@ function bindQueuePlayer(guild, voiceChannel, player, existingQueue) {
         autoplay: false,
         paused: false,
         history: [],
+        playedHistory: [],
         prioritySong: null,
         transitioning: false,
     };
@@ -1298,6 +1301,12 @@ function bindQueuePlayer(guild, voiceChannel, player, existingQueue) {
     guildQueues.set(guild.id, queue);
     player.on(AudioPlayerStatus.Playing, () => {
         if (guildQueues.get(guild.id) !== queue || queue.player !== player) return;
+        const song = queue.songs[0];
+        if (song && queue.lastPlayedSong !== song) {
+            queue.lastPlayedSong = song;
+            queue.playedHistory.push({ ...song });
+            if (queue.playedHistory.length > MAX_MUSIC_HISTORY_SIZE) queue.playedHistory.shift();
+        }
         prefetchNextSong(queue);
         if (!queue.paused && queue.songs[0]) {
             Promise.all([
@@ -1459,7 +1468,10 @@ async function enqueueSongs(guild, voiceChannel, songs, helpers = {}) {
     const start = helpers.playNext ?? playNextAvailable;
     const prefetch = helpers.prefetchNextSong ?? prefetchNextSong;
     const refresh = helpers.updateMessage ?? updateMessage;
-    const queue = await ensure(guild, voiceChannel);
+    const queue = helpers.expectedQueue ?? await ensure(guild, voiceChannel);
+    if (helpers.expectedQueue && guildQueues.get(guild.id) !== queue) {
+        throw Object.assign(new Error('Esta sessão foi encerrada.'), { code: 'MUSIC_QUEUE_CHANGED' });
+    }
     if (queue.songs.length + songs.length > MAX_MUSIC_QUEUE_SIZE) {
         throw Object.assign(new Error(`A fila aceita no máximo ${MAX_MUSIC_QUEUE_SIZE} faixas. Há ${Math.max(0, MAX_MUSIC_QUEUE_SIZE - queue.songs.length)} vaga(s) disponível(is).`), { code: 'MUSIC_QUEUE_FULL' });
     }

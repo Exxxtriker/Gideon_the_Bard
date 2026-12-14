@@ -21,6 +21,7 @@ const MUSIC_BUTTONS = new Set([
     'music_loop',
     'music_shuffle',
     'music_queue',
+    'music_history',
     'music_autoplay',
     'music_seek_back',
     'music_seek_forward',
@@ -94,6 +95,9 @@ async function handleMusicInteraction(interaction) {
 
         case 'music_queue':
             await openMusicQueue(interaction);
+            break;
+        case 'music_history':
+            await openMusicQueue(interaction, 'history');
             break;
         case 'music_autoplay':
             await toggleQueueAutoplay(guildId, queue);

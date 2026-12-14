@@ -72,6 +72,7 @@ const HELP_PAGES = [
             'Os players possuem fila, pausa, pular, voltar e loop.',
             'No **Pergaminho** do /play, navegue pela fila e escolha uma faixa para tocar agora.',
             'As outras músicas mantêm a ordem; a faixa interrompida fica no histórico.',
+            'Use **Historico** para consultar as últimas 100 faixas tocadas na sessão e adicioná-las de volta ao fim da fila.',
             'Também controlam volume e encerramento automático.',
             '',
             '`/play` e `/soundpad` são exclusivos.',

@@ -7,6 +7,7 @@ const {
 } = require('./src/utils/errorLogger');
 const { enableErrorOnlyConsole } = require('./src/utils/errorOnlyConsole');
 
+if (process.stdout.isTTY && process.env.TERM !== 'dumb') console.clear();
 enableErrorOnlyConsole();
 installErrorLogger();
 
