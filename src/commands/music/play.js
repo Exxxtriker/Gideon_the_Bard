@@ -9,7 +9,7 @@ const activePlayers = require('../../handlers/activePlayers');
 const { writeErrorLog } = require('../../utils/errorLogger');
 const { createVoiceSessionGuard } = require('../../utils/voiceSessionGuard');
 const {
-    getLavalink, loadLavalinkTracks, createLavalinkPlayer,
+    getLavalink, waitForLavalink, loadLavalinkTracks, createLavalinkPlayer,
 } = require('../../utils/lavalink');
 const {
     YOUTUBE_HOSTS, getYouTubeStartTime, validateSongStartTime, parseYouTubeRequest,
@@ -1537,7 +1537,7 @@ module.exports = {
                 return interaction.editReply('❌ Entre no mesmo canal de voz do bot para adicionar músicas.');
             }
 
-            getLavalink(interaction.client);
+            await waitForLavalink(interaction.client);
             let songs;
             if (platform === 'Spotify') {
                 songs = await getSpotifyQueueSongs(interaction.client, query, interaction.member, interaction.user);

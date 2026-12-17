@@ -107,6 +107,27 @@ function getLavalink(client) {
     return { manager, node };
 }
 
+async function waitForLavalink(client, timeoutMs = 12_000) {
+    try {
+        return getLavalink(client);
+    } catch (error) {
+        const shoukaku = managers.get(client)?.manager.shoukaku;
+        if (!shoukaku || error.code !== 'LAVALINK_UNAVAILABLE') throw error;
+        await new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+                shoukaku.off('ready', ready);
+                reject(error);
+            }, timeoutMs);
+            function ready() {
+                clearTimeout(timer);
+                resolve();
+            }
+            shoukaku.once('ready', ready);
+        });
+        return getLavalink(client);
+    }
+}
+
 async function resolveLavalinkIdentifier(node, identifier) {
     if (!/^(?:yt|ytm)search:/i.test(identifier)) return node.rest.resolve(identifier);
     if (!searchesByNode.has(node)) searchesByNode.set(node, { results: new Map(), pending: new Map() });
@@ -435,6 +456,7 @@ module.exports = {
     startManagedLavalink,
     stopManagedLavalink,
     getLavalink,
+    waitForLavalink,
     loadLavalinkTracks,
     createLavalinkPlayer,
     LavalinkPlayback,
