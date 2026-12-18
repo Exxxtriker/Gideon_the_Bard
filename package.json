@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node scripts/runBot.js",
     "dev": "nodemon app.js --ignore config.json",
-    "lavalink:up": "docker compose up -d",
+    "lavalink:up": "node scripts/installSoundy.js && docker compose up -d",
     "lavalink:down": "docker compose down",
     "lavalink:local": "node scripts/runLavalinkLocal.js",
     "lavalink:oauth": "node scripts/runYoutubeOAuth.js",

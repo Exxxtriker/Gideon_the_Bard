@@ -4,6 +4,7 @@ const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { setTimeout: delay } = require('node:timers/promises');
 const { parse } = require('dotenv');
+const { installSoundy } = require('./installSoundy');
 const { tryStartDocker } = require('./lavalinkDocker');
 
 const root = path.resolve(__dirname, '..');
@@ -84,6 +85,9 @@ async function main() {
         process.channel?.unref();
         return;
     }
+    if (stopping) return;
+
+    await installSoundy(shutdown.signal);
     if (stopping) return;
 
     async function waitForReady() {

@@ -19,6 +19,7 @@ services:
     volumes:
       - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
       - lavalink-plugins:/opt/Lavalink/plugins
+      - ./.runtime-tmp/lavalink/plugins/soundy-plugin-2.0.0.jar:/opt/Lavalink/plugins/soundy-plugin-2.0.0.jar:ro
   yt-cipher:
     image: ghcr.io/kikkia/yt-cipher:master@sha256:0e4b6dded97558c28421fcb592afffa5b2b27718f8a2c15c1f95c3cc46f98eb3
     environment:

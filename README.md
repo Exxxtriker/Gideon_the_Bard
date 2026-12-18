@@ -54,6 +54,8 @@ Gideon é um bot multitarefa para Discord criado para acompanhar campanhas de RP
 
 O histórico de **Anterior** guarda até **100 faixas**. O `/play` usa Lavalink 4 com Kazagumo e Shoukaku. A busca por nome compara o título e o artista e tenta o YouTube Music se a busca inicial falhar ou retornar vazia. Links do Spotify usam metadados para procurar uma gravação equivalente no YouTube. Se uma faixa individual do SoundCloud falhar, o bot tenta encontrar no YouTube uma versão com o mesmo título e artista.
 
+Se um link direto do YouTube falhar, o Gideon pesquisa o título e o ID e aceita apenas o mesmo vídeo. O acesso ao áudio continua sujeito às permissões da conta. Para o SoundCloud, o inicializador e o comando `npm run lavalink:up` instalam o [Soundy 2.0.0](https://github.com/lpaiu-cs/soundy-plugin/releases/tag/v2.0.0) e verificam o SHA-256. Com um Lavalink externo, instale esse plugin e desative a fonte SoundCloud integrada.
+
 O Gideon pode preparar a próxima faixa antes da transição. Após uma queda do Lavalink, o bot tenta retomar a fila perto do ponto da interrupção quando o serviço volta. Pausas manuais são respeitadas.
 
 O `/play` identifica automaticamente vídeos, playlists e Mixes do YouTube:

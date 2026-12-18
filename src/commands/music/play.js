@@ -500,6 +500,43 @@ async function loadPlayableLavalinkTracks(client, query, platform) {
     return tracks.filter((track) => track.encoded && track.info?.sourceName === expectedSource);
 }
 
+async function loadYouTubeVideo(client, url, videoId) {
+    let failure;
+    try {
+        const tracks = await loadPlayableLavalinkTracks(client, url, 'YouTube');
+        if (tracks.length) return tracks;
+    } catch (error) {
+        if (error.code !== 'LAVALINK_LOAD_FAILED') throw error;
+        failure = error;
+    }
+
+    // A busca só pode recuperar o vídeo original, inclusive em links com tempo inicial.
+    let title;
+    try {
+        const endpoint = new URL('https://www.youtube.com/oembed');
+        endpoint.search = new URLSearchParams({ url, format: 'json' });
+        const response = await fetch(endpoint, { redirect: 'error', signal: AbortSignal.timeout(3_000) });
+        if (response.ok) ({ title } = await response.json());
+        else await response.body?.cancel();
+    } catch {
+        // O ID ainda pode ser pesquisado sem os metadados.
+    }
+    const queries = new Set([title?.trim().slice(0, 220), videoId].filter(Boolean));
+    for (const query of queries) {
+        try {
+            // eslint-disable-next-line no-await-in-loop
+            const candidates = await loadPlayableLavalinkTracks(client, `ytsearch:${query}`, 'YouTube');
+            const exact = candidates.find(({ info }) => info.identifier === videoId);
+            if (exact) return [exact];
+        } catch (error) {
+            if (error.code !== 'LAVALINK_LOAD_FAILED') throw error;
+            failure ??= error;
+        }
+    }
+    if (failure) throw failure;
+    return [];
+}
+
 async function searchLavalinkByName(client, query) {
     let searchError;
     try {
@@ -659,9 +696,9 @@ async function getLavalinkQueueSongs(client, query, platform, user) {
     let tracks;
     let sourceError;
     try {
-        tracks = search && platform === 'YouTube'
-            ? await searchLavalinkByName(client, query)
-            : await loadPlayableLavalinkTracks(client, identifier, platform);
+        if (youtube?.type === 'video') tracks = await loadYouTubeVideo(client, identifier, youtube.videoId);
+        else if (search && platform === 'YouTube') tracks = await searchLavalinkByName(client, query);
+        else tracks = await loadPlayableLavalinkTracks(client, identifier, platform);
     } catch (error) {
         if (platform !== 'SoundCloud' || error.code !== 'LAVALINK_LOAD_FAILED') throw error;
         tracks = [];
