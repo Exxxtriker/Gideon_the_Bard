@@ -87,6 +87,75 @@ O mercador renova seu estoque à **00:00 no horário de Brasília**. Cada oferta
 
 Na primeira inicialização com perfis globais, o Gideon soma XP, Renome e saldos dos perfis antigos, reúne emblemas e relíquias e conserva a aparência do perfil mais avançado. Os registros antigos ficam preservados.
 
+### Aventura por turnos
+
+Use `/dungeon` para jogar solo ou convide até dois amigos com `amigo_1` e `amigo_2`. O grupo começa quando todos escolhem Guerreiro, Clérigo ou Mago.
+A **Masmorra de Gideon** tem cinco pisos. Os encontros são sorteados dentro do elenco de cada piso, com um inimigo por herói de pé. No piso 5, um deles é o chefe.
+
+| Piso | Local | Inimigos |
+| --- | --- | --- |
+| 1 | Portão em Ruínas | Batedor Goblin, Lobo da Névoa, Bandido da Lanterna |
+| 2 | Ossuário Submerso | Sentinela Esquelética, Aranha da Cripta, Limo da Cisterna |
+| 3 | Forja Enterrada | Orc da Garganta, Gárgula de Pedra, Salamandra da Forja |
+| 4 | Capela Profanada | Cultista das Cinzas, Cavaleiro Oco, Espectro do Altar |
+| 5 | Câmara do Trono | Um dos cinco chefes sorteado com reforços da Capela em grupo |
+
+Heróis e inimigos rolam iniciativa e agem em turnos próprios. O retrato de quem está agindo aparece no canto superior direito quando há uma arte para ele. No seu turno, use os menus para escolher um inimigo ou um aliado. Escolher um alvo não gasta o turno. Cada ação gasta o turno, incluindo a habilidade de classe, disponível uma vez por combate.
+
+| Classe | Técnica | Recarga |
+| --- | --- | --- |
+| Guerreiro | **Provocar** redireciona o próximo golpe do inimigo escolhido para o guerreiro e o ajuda a se defender. | 2 turnos próprios |
+| Clérigo | **Cura Restauradora** recupera até 17 PV do aliado escolhido, incluindo o próprio clérigo. | 4 turnos próprios |
+| Mago | **Explosão Arcana** atinge todos os inimigos vivos. O alvo escolhido recebe os bônus de mira e runa. | 3 turnos próprios |
+
+A recarga avança quando o herói conclui seus turnos e continua entre combates. As habilidades de classe anteriores continuam disponíveis uma vez por combate.
+
+A dificuldade é **Normal** em solo, **Média** em dupla e **Difícil** em trio. Cada herói de pé começa o encontro com um inimigo atribuído. O chefe traz reforços quando há mais de um herói em pé. Se um herói cair, os inimigos redistribuem os alvos entre quem ainda estiver de pé. Cada inimigo tem um golpe especial e cada chefe alterna entre dois. O painel anuncia o golpe e seus alvos quando o inimigo começa a prepará-lo. O golpe sai no próximo turno dele e entra em recarga após a execução ou interrupção. Os inimigos têm PV sorteados e um traço variável. Blindados recebem menos dano, Ferozes batem mais forte, Velozes têm vantagem na iniciativa e Vulneráveis recebem mais dano.
+
+**Mirar** aumenta o dano e a chance de crítico do próximo ataque. **Defender** reduz o próximo golpe recebido. **Proteger** aplica essa defesa a um aliado. Quando a defesa bloqueia parte de um golpe, o herói ganha **+6 de dano no próximo ataque**. **Interromper** enfraquece o próximo golpe, cancela um especial em preparo e abre a guarda do inimigo para o próximo ataque causar **+4 de dano**, uma vez por combate.
+
+A partir da sexta rodada, a pressão aumenta o dano dos inimigos. Ao chegar à metade dos PV, o chefe se enfurece, adianta a próxima preparação e passa a causar mais dano.
+
+No início de cada partida, o jogo sorteia um dos três eventos exclusivos de cada piso. Cada evento oferece uma rota segura e duas alternativas com riscos e recompensas. O Santuário do Retorno pode substituir o evento sorteado nos quatro primeiros pisos. O painel mostra as chances e os efeitos de cada escolha. Nos quatro primeiros pisos, a decisão acontece após o combate. Na Câmara do Trono, o grupo escolhe como entrar antes de enfrentar o chefe. As decisões da Capela e da Câmara podem se somar no combate final. Heróis de pé votam, e a escolha é resolvida quando todos votam ou quando o líder confirma os votos já registrados. O voto do líder desempata se ele tiver votado. Se ainda houver empate, prevalece a primeira opção do painel.
+
+Se houver um herói caído, o **Santuário do Retorno** tem 20% de chance de aparecer entre pisos, no máximo uma vez por partida. A party vota em quem reviver. O ritual custa **120 moedas**, divididas igualmente entre os heróis de pé. Cada um aceita ou recusa sua cota no painel. O ritual só acontece se todos aceitarem o mesmo aliado em até 30 segundos a partir da primeira indicação. Se o prazo acabar ou alguém recusar, o painel e o resumo final mostram quem ficou sem aceitar ou quem recusou e avisam que ninguém gastou moedas. Se faltar saldo para alguma cota, o painel e o resumo final mostram quem ficou sem saldo e avisam que ninguém foi cobrado nessa tentativa. O herói retorna com metade dos PV máximos. O painel e o resumo final registram quem foi revivido, com quantos PV voltou e quanto saiu de cada jogador que pagou. O grupo também pode seguir sem reviver.
+
+Entre pisos, cada herói de pé recupera até 4 PV e quem iniciou a aventura escolhe um bônus para o restante da partida. Em alguns descansos, o **Mercador viajante** vende poção, runa de impacto e talismã de proteção por moedas do perfil. Cada herói de pé pode comprar um item por visita, antes de o líder escolher o bônus e avançar. As compras vão para a bolsa pessoal. Inimigos derrotados também podem derrubar um item, que vai para quem deu o golpe final.
+O botão **Inventário** abre sua bolsa em privado, com quantidades, raridades e efeitos dos itens. Durante o seu turno, abra **Usar item da bolsa** para consumir um item e encerrar o turno. Poções podem curar um aliado selecionado ou o próprio herói. Runas e talismãs ficam ativos até o próximo ataque ou golpe recebido, respectivamente. Os itens comprados ficam disponíveis até o fim da partida. Os drops sobram na bolsa até o grupo vencer o combate, quando são vendidos automaticamente se ainda não tiverem sido usados. O valor das vendas e as moedas encontradas nos eventos são reservados e creditados ao vencer a aventura.
+
+Cada inimigo comum tem seu próprio drop. A raridade-base define a chance de encontrá-lo. A qualidade do saque pode subir ou descer um nível e muda seu preço de venda. Os valores são **20** (Comum), **40** (Incomum), **70** (Raro), **120** (Épico) e **220 moedas** (Lendário).
+Ao entrar em combate no piso 5, o jogo sorteia um chefe com 20% de chance para cada um.
+
+| Chefe | Golpes especiais | Drop lendário | Emblema |
+| --- | --- | --- | --- |
+| Guardião da Cripta | Terremoto da Cripta e Prisão de Pedra | Égide da Cripta | Guardião da Égide |
+| Dragão de Obsidiana | Sopro de Obsidiana e Cauda Serrilhada | Brasa de Obsidiana | Chama de Obsidiana |
+| Hidra do Abismo | Névoa Venenosa e Bote das Serpentes | Presa Abissal | Flagelo da Hidra |
+| Rei Lich | Réquiem dos Mortos e Prisão Glacial | Coroa Glacial | Quebra-Coroas |
+| Demônio de Marfim | Investida de Marfim e Marca do Inferno | Chifre de Marfim | Exorcista de Marfim |
+
+A chance de obter o drop lendário do chefe é de **12% / 16% / 20%** no Normal, Média e Difícil. Um saque épico do Cultista das Cinzas ou do Cavaleiro Oco tem 25% de chance de virar o emblema daquele inimigo. Os emblemas entram no perfil de quem deu o golpe final quando o grupo vence. Emblemas repetidos são vendidos pelo valor da raridade. Relíquias consumíveis já guardadas continuam disponíveis na bolsa.
+
+A vitória concede **350 moedas** e **40 / 65 / 100 de Renome** a cada participante em Normal, Média e Difícil, respectivamente. Derrota, fuga e expiração encerram a partida sem prêmio. A partida ativa fica na memória até encerrar ou o Gideon reiniciar.
+
+Ícones dos pisos 1 a 4 sob [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), coloridos e convertidos para PNG. Lorc criou [Rogue](https://game-icons.net/1x1/lorc/rogue.html), [Salamander](https://game-icons.net/1x1/lorc/salamander.html) e [Spectre](https://game-icons.net/1x1/lorc/spectre.html). Delapouite criou [Slime](https://game-icons.net/1x1/delapouite/slime.html).
+
+Ícones dos itens e saques do `/dungeon`, coloridos e convertidos para PNG sob [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+
+- Lorc — [rune-stone](https://game-icons.net/1x1/lorc/rune-stone.html), [gem-pendant](https://game-icons.net/1x1/lorc/gem-pendant.html), [tooth](https://game-icons.net/1x1/lorc/tooth.html), [bone-gnawer](https://game-icons.net/1x1/lorc/bone-gnawer.html), [poison-bottle](https://game-icons.net/1x1/lorc/poison-bottle.html), [standing-potion](https://game-icons.net/1x1/lorc/standing-potion.html), [rock](https://game-icons.net/1x1/lorc/rock.html), [incense](https://game-icons.net/1x1/lorc/incense.html), [metal-bar](https://game-icons.net/1x1/lorc/metal-bar.html), [lantern](https://game-icons.net/1x1/lorc/lantern.html), [drop](https://game-icons.net/1x1/lorc/drop.html), [dorsal-scales](https://game-icons.net/1x1/lorc/dorsal-scales.html), [hood](https://game-icons.net/1x1/lorc/hood.html), [snake-bite](https://game-icons.net/1x1/lorc/snake-bite.html), [crown](https://game-icons.net/1x1/lorc/crown.html), [horn-internal](https://game-icons.net/1x1/lorc/horn-internal.html), [edged-shield](https://game-icons.net/1x1/lorc/edged-shield.html), [burning-embers](https://game-icons.net/1x1/lorc/burning-embers.html).
+- Delapouite — [health-potion](https://game-icons.net/1x1/delapouite/health-potion.html), [rolled-cloth](https://game-icons.net/1x1/delapouite/rolled-cloth.html).
+
+Ícones de combate do `/dungeon`, coloridos e convertidos para PNG com base nas artes do Game-icons.net.
+
+- Lorc, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). [shouting](https://game-icons.net/1x1/lorc/shouting.html), [sunbeams](https://game-icons.net/1x1/lorc/sunbeams.html), [fire-ray](https://game-icons.net/1x1/lorc/fire-ray.html), [magic-swirl](https://game-icons.net/1x1/lorc/magic-swirl.html), [crossed-swords](https://game-icons.net/1x1/lorc/crossed-swords.html), [checked-shield](https://game-icons.net/1x1/lorc/checked-shield.html), [targeting](https://game-icons.net/1x1/lorc/targeting.html), [shield-reflect](https://game-icons.net/1x1/lorc/shield-reflect.html), [knapsack](https://game-icons.net/1x1/lorc/knapsack.html), [run](https://game-icons.net/1x1/lorc/run.html).
+- Delapouite, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). [shield-bash](https://game-icons.net/1x1/delapouite/shield-bash.html).
+- catsu, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). [broken-arrow](https://game-icons.net/1x1/catsu/broken-arrow.html).
+- Zeromancer, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). [heart-plus](https://game-icons.net/1x1/zeromancer/heart-plus.html).
+
+Ícones dos chefes por Lorc sob [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), coloridos e convertidos para PNG. [Hydra](https://game-icons.net/1x1/lorc/hydra.html), [Crowned Skull](https://game-icons.net/1x1/lorc/crowned-skull.html) e [Horned Skull](https://game-icons.net/1x1/lorc/horned-skull.html).
+
+Créditos do primeiro pacote de emojis de inimigos do /dungeon. Ícones de [Lorc (Sentinela)](https://game-icons.net/1x1/lorc/fanged-skull.html), [Delapouite (Orc)](https://game-icons.net/1x1/delapouite/orc-head.html), [Skoll (Cultista)](https://game-icons.net/1x1/skoll/cultist.html) e [Lorc (Guardião)](https://game-icons.net/1x1/lorc/grim-reaper.html), sob [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), com colorização, sombra e exportação em PNG.
+
 ### Documentos de campanha
 
 Use `/documentos` e escolha um formato em `tipo`. O formulário abre com os campos próprios do documento.

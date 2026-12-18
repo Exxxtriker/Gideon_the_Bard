@@ -47,8 +47,8 @@ const client = new Client({
 });
 
 const stopVoiceXp = trackVoiceXp(client);
-require('./src/handlers/eventsHandler')(client);
-require('./src/handlers/commandsHandler')(client);
+const loadEvents = require('./src/handlers/eventsHandler');
+const loadCommands = require('./src/handlers/commandsHandler');
 
 const audioInteractionHandler = require('./src/handlers/audioInteractionHandler');
 
@@ -99,6 +99,7 @@ async function shutdown() {
     startupAbortController.abort();
     clearTimeout(audioRestartTimer);
     stopActivityRotation(client);
+    const adventuresStopped = client.commands?.get('dungeon')?.stopAdventures();
     const voiceXpStopped = stopVoiceXp();
     for (const manager of activePlayers.values()) {
         try {
@@ -112,12 +113,12 @@ async function shutdown() {
         queueShutdownTimer = setTimeout(() => resolve(null), 8_000);
     });
     const results = await Promise.race([
-        Promise.allSettled([...guildQueues.keys()].map(stopCustomQueue)), gracePeriod,
+        Promise.allSettled([adventuresStopped, ...[...guildQueues.keys()].map(stopCustomQueue)]), gracePeriod,
     ]);
     clearTimeout(queueShutdownTimer);
-    if (!results) console.error('O encerramento das filas de música excedeu o tempo de espera.');
+    if (!results) console.error('O encerramento das partidas e filas de música excedeu o tempo de espera.');
     results?.forEach((result) => {
-        if (result.status === 'rejected') console.error('Erro ao encerrar fila de música:', result.reason);
+        if (result.status === 'rejected') console.error('Erro ao encerrar partida ou fila de música:', result.reason);
     });
     try {
         closeLavalink(client);
@@ -158,6 +159,9 @@ function startAudioService() {
 async function start() {
     try {
         if (!process.env.MONGO_URI) throw new Error('Variável de ambiente ausente: MONGO_URI');
+        await loadCommands(client);
+        await loadEvents(client);
+        if (shuttingDown) return;
         initLavalink(client, { onReady: () => recoverLavalinkQueues(client) });
         startAudioService();
         await connectMongo();

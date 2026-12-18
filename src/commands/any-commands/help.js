@@ -52,6 +52,22 @@ const HELP_PAGES = [
         ].join('\n'),
     },
     {
+        id: 'aventura',
+        title: '⚔️ Masmorra de Gideon',
+        description: [
+            '/dungeon — Jogue solo ou convide até dois amigos. Cada pessoa escolhe Guerreiro, Clérigo ou Mago.',
+            'No piso 5, o jogo sorteia um entre cinco chefes. A dificuldade aumenta conforme o tamanho do grupo.',
+            'Provocar, Cura Restauradora e Explosão Arcana têm recarga contada nos turnos do próprio herói.',
+            'Inimigos anunciam seus golpes especiais antes de atacar. Interrompa o preparo ou defenda os alvos indicados.',
+            'Drops que sobrarem são vendidos ao vencer o combate. O valor depende da raridade e é pago na vitória da aventura.',
+            'Certos saques épicos e lendários viram emblemas do perfil. Repetidos são convertidos em moedas.',
+            'Cada piso sorteia um de três eventos. Vote na rota segura ou arrisque uma das duas alternativas.',
+            'Nos descansos, quem iniciou a aventura escolhe os bônus e o mercador pode aparecer.',
+            'Escolha alvos e use Atacar, Mirar, Interromper, Proteger ou as habilidades de classe. Inimigos têm PV e traços sorteados.',
+            'Vitória: 350 moedas e 40 / 65 / 100 de Renome por participante em Normal, Média e Difícil. Outros finais encerram sem prêmio.',
+        ].join('\n'),
+    },
+    {
         id: 'documentos',
         title: '📜 Documentos de campanha',
         description: [

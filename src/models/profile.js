@@ -8,6 +8,13 @@ const profileSchema = new mongoose.Schema({
     xp: { type: Number, default: 0 },
     money: { type: Number, default: 0 },
     rank: { type: String, default: 'Novato' },
+    adventureRelics: {
+        hydra_fang: { type: Number, min: 0 },
+        lich_crown: { type: Number, min: 0 },
+        ivory_horn: { type: Number, min: 0 },
+        guardian_aegis: { type: Number, min: 0 },
+        obsidian_ember: { type: Number, min: 0 },
+    },
     emblems: { type: [String], default: [] },
     rewards: { type: [String], default: [] },
     customizations: {

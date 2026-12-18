@@ -32,6 +32,19 @@ module.exports = {
         };
 
         if (!interaction.isChatInputCommand()) {
+            const dungeon = interaction.client.commands.get('dungeon');
+            if (dungeon?.componentPrefix && interaction.customId?.startsWith(dungeon.componentPrefix)) {
+                // O coletor da partida concede progresso apenas após validar a ação.
+                if (!dungeon.isParticipant(interaction.message?.id, user.id)) {
+                    await interaction.reply({
+                        content: 'Você não participa desta masmorra ou a partida já terminou.',
+                        flags: MessageFlags.Ephemeral,
+                    }).catch((error) => {
+                        if (![10008, 10062, 40060].includes(Number(error.code))) console.error('Erro ao responder na masmorra:', error);
+                    });
+                }
+                return;
+            }
             const schedule = interaction.client.commands.get('marcar');
             if (interaction.isButton?.() && schedule && interaction.customId?.startsWith(schedule.buttonPrefix)) {
                 try {
@@ -78,6 +91,7 @@ module.exports = {
 
         try {
             const xpSource = await command.execute(interaction);
+            if (interaction.commandName === 'dungeon' && xpSource === false) return;
             if (!awardBeforeCommand) {
                 const source = xpSource === 'dice' ? 'dice' : 'command';
                 unlocks = await grantProgress(true, xpSource === false ? 'renown' : source);
