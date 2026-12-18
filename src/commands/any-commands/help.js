@@ -73,6 +73,7 @@ const HELP_PAGES = [
         description: [
             '`/documentos` — Cria um pergaminho, um cartaz de procurado ou uma entrada de diário em PNG.',
             'Escolha o formato, anexe uma imagem se quiser e preencha o nome e o texto no formulário.',
+            'No cartaz, selecione **usuario** para usar o avatar do Discord e preencher o nome, que pode ser editado.',
             'Use a opção **privado** para preparar material visível apenas a você.',
         ].join('\n'),
     },

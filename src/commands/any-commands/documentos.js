@@ -28,7 +28,7 @@ const FORMATS = {
     },
 };
 
-function createForm(format, id) {
+function createForm(format, id, suggestedName) {
     const modal = new ModalBuilder().setCustomId(id).setTitle(format.label);
     const fields = [
         ['nome', format.name, 64, true],
@@ -44,6 +44,7 @@ function createForm(format, id) {
                 .setStyle(field === 'texto' ? TextInputStyle.Paragraph : TextInputStyle.Short)
                 .setMaxLength(length)
                 .setRequired(required);
+            if (field === 'nome' && suggestedName) input.setValue(suggestedName.slice(0, length));
             modal.addComponents(new ActionRowBuilder().addComponents(input));
         }
     }
@@ -62,10 +63,26 @@ function collectDocument(form, kind) {
     };
 }
 
-async function createDocument(interaction, kind, attachment, privateResult) {
+async function createDocument(interaction) {
+    const { options } = interaction;
+    const kind = options.getString('tipo', true);
+    const attachment = options.getAttachment('imagem');
+    const privateResult = options.getBoolean('privado');
+    const user = options.getUser('usuario');
     const format = FORMATS[kind];
     if (!format) return false;
-    const sources = documentImageSources(attachment);
+    if (user && (kind !== 'procurado' || attachment)) {
+        await interaction.reply({
+            content: kind !== 'procurado'
+                ? 'A opção **usuario** está disponível apenas no cartaz de procurado.'
+                : 'Escolha apenas uma opção para o retrato do cartaz, **usuario** ou **imagem**.',
+            flags: MessageFlags.Ephemeral,
+        });
+        return false;
+    }
+    const sources = user
+        ? [user.displayAvatarURL({ extension: 'png', forceStatic: true, size: 1024 })]
+        : documentImageSources(attachment);
     if (attachment && !sources.length) {
         await interaction.reply({
             content: 'Use uma imagem PNG, JPG ou WebP de até 4 MB e 10 megapixels.',
@@ -74,7 +91,7 @@ async function createDocument(interaction, kind, attachment, privateResult) {
         return false;
     }
     const id = ['documentos', interaction.id].join(':');
-    await interaction.showModal(createForm(format, id));
+    await interaction.showModal(createForm(format, id, user?.globalName || user?.username));
     const modal = await interaction.awaitModalSubmit({
         filter: (submission) => submission.customId === id && submission.user.id === interaction.user.id,
         time: 180_000,
@@ -101,7 +118,9 @@ async function createDocument(interaction, kind, attachment, privateResult) {
         try {
             data.image = await fetchDocumentImage(sources);
         } catch {
-            await modal.editReply('Não consegui abrir a imagem. Anexe novamente um arquivo PNG, JPG ou WebP de até 4 MB e 10 megapixels.');
+            await modal.editReply(user
+                ? 'Não consegui carregar a foto de perfil. Tente novamente ou use a opção **imagem**.'
+                : 'Não consegui abrir a imagem. Anexe novamente um arquivo PNG, JPG ou WebP de até 4 MB e 10 megapixels.');
             return false;
         }
     }
@@ -137,13 +156,12 @@ module.exports = {
         .addStringOption((option) => option.setName('tipo')
             .setDescription('Formato do documento').setRequired(true)
             .addChoices(...Object.entries(FORMATS).map(([value, format]) => ({ name: format.label, value }))))
+        .addUserOption((option) => option.setName('usuario')
+            .setDescription('Cartaz de procurado · usa a foto de perfil e sugere o nome do usuário'))
         .addAttachmentOption((option) => option.setName('imagem')
             .setDescription('Retrato ou ilustração opcional em PNG, JPG ou WebP'))
         .addBooleanOption((option) => option.setName('privado')
             .setDescription('Deixa o documento visível apenas para você'))
         .setDMPermission(false),
-    async execute(interaction) {
-        const { options } = interaction;
-        return createDocument(interaction, options.getString('tipo', true), options.getAttachment('imagem'), options.getBoolean('privado'));
-    },
+    execute: createDocument,
 };

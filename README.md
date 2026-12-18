@@ -168,6 +168,8 @@ Use `/documentos` e escolha um formato em `tipo`. O formulário abre com os camp
 | **Cartaz de procurado** | Nome da pessoa, motivo de até **120 caracteres** e recompensa opcional. Sai em uma única folha. |
 | **Diário** | Autor e relato da sessão, com título e data opcionais. |
 
+No cartaz de procurado, selecione `usuario` para usar a foto de perfil do Discord. O nome aparece preenchido e pode ser editado. Você também pode usar `imagem` no lugar de `usuario` ou deixar o cartaz sem retrato.
+
 A opção `imagem` aceita PNG, JPG ou WebP de até **4 MiB e 10 megapixels**. Use `privado` para receber o resultado visível só para você.
 Os documentos saem em PNG com papel envelhecido e fundo externo transparente. Pergaminhos e diários aceitam até **2.000 caracteres** e podem ocupar até seis páginas.
 
