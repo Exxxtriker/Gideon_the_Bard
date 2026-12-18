@@ -1,8 +1,18 @@
 const {
     ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, SlashCommandBuilder,
 } = require('discord.js');
-const { EMBLEM_RULES, getProfile } = require('../../utils/profileManager');
+const { EMBLEM_RULES, getFeaturedEmblem, getProfile } = require('../../utils/profileManager');
 const { openProfileCustomization, PROFILE_IDLE_MS } = require('../../handlers/profileCustomization');
+
+const { LOOT_EMBLEMS } = require('../../utils/adventureGame');
+
+const achievements = new Set([...EMBLEM_RULES.map(({ emblem }) => emblem), ...Object.values(LOOT_EMBLEMS)]);
+
+function achievementProgress(emblems) {
+    const owned = new Set(emblems);
+    const count = [...achievements].filter((emblem) => owned.has(emblem)).length;
+    return [count, achievements.size].join('/');
+}
 
 const DEFAULT_PROFILE_COLOR = '#8B1E2D';
 const DEFAULT_CREST = '⚔️';
@@ -148,7 +158,11 @@ function buildProfileEmbed(user, rawProfile, clientUser) {
                 inline: false,
             },
             {
-                name: '🏵️ Brasões conquistados',
+                name: '🏅 Emblema em destaque',
+                value: getFeaturedEmblem(rawProfile) || 'Nenhum emblema conquistado.',
+            },
+            {
+                name: `🏵️ Conquistas · ${achievementProgress(profile.emblems)}`,
                 value: listItems(profile.emblems, 'Nenhum brasão conquistado até agora.'),
                 inline: false,
             },
@@ -222,12 +236,11 @@ async function buildProfileCard(user, rawProfile) {
     const { renderProfileCard } = require('../../utils/profileCard');
     const profile = normalizeProfile(rawProfile);
     const {
-        level, xp, money, points, emblems,
+        level, xp, money, points,
     } = profile;
     const { requiredXP } = getXPProgress(xp, level);
     const { customizations = {} } = rawProfile;
     const name = cleanDisplayText(user.globalName || user.username, 80, 'Aventureiro');
-    const highlight = [...EMBLEM_RULES].reverse().find(({ emblem }) => emblems.includes(emblem));
     const data = {
         name,
         level,
@@ -235,7 +248,8 @@ async function buildProfileCard(user, rawProfile) {
         motto: cleanDisplayText(customizations.motto, 80, 'Minha história ainda está sendo escrita.'),
         accent: profile.customizations.color,
         crest: cleanDisplayText(customizations.crest, 8, DEFAULT_CREST),
-        emblem: emblemName(highlight?.emblem || emblems.at(-1)),
+        emblem: emblemName(getFeaturedEmblem(rawProfile)),
+        achievements: achievementProgress(profile.emblems),
         milestone: closestMilestone(profile),
         money: numberFormatter.format(money),
         renown: numberFormatter.format(points),
@@ -248,7 +262,7 @@ async function buildProfileCard(user, rawProfile) {
         name: 'ficha-de-aventureiro.png',
         description: [
             name, data.title, `Nível ${level}`, data.progress.text, data.emblem, data.milestone,
-            `${data.money} moedas`, `${data.renown} de Renome`,
+            `${data.achievements} conquistas`, `${data.money} moedas`, `${data.renown} de Renome`,
         ].join('. '),
     });
 }
@@ -273,14 +287,21 @@ async function handleButton(interaction) {
     panel.expiresAt = Date.now() + PROFILE_IDLE_MS;
     panel.timer.refresh();
     if (action === 'customize') {
-        await openProfileCustomization(interaction);
+        await openProfileCustomization(interaction, async (saved) => {
+            if (panel.message.embeds?.length) {
+                await panel.message.edit({ embeds: [buildProfileEmbed(interaction.user, saved, interaction.client.user)] });
+            } else {
+                const card = await buildProfileCard(interaction.user, saved);
+                await panel.message.edit({ attachments: [], files: [card] });
+            }
+        });
         return true;
     }
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const profile = normalizeProfile(await getProfile(panel.ownerId) || {});
     const embed = new EmbedBuilder()
         .setColor(profile.customizations.color)
-        .setTitle('🏅 Conquistas da Jornada')
+        .setTitle(`🏅 Conquistas da Jornada · ${achievementProgress(profile.emblems)}`)
         .setDescription(closestMilestone(profile))
         .addFields(
             { name: 'Emblemas', value: listItems(profile.emblems, 'Nenhum emblema conquistado.') },

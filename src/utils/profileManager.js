@@ -52,6 +52,13 @@ function rememberCooldown(key, until) {
     if (sourceCooldowns.size > 10_000) sourceCooldowns.delete(sourceCooldowns.keys().next().value);
 }
 
+function getFeaturedEmblem(profile) {
+    const owned = profile.emblems || [];
+    const selected = profile.customizations?.featuredEmblem;
+    if (selected && owned.includes(selected)) return selected;
+    return [...EMBLEM_RULES].reverse().find(({ emblem }) => owned.includes(emblem))?.emblem || owned.at(-1);
+}
+
 function calculateRank(level) {
     if (level >= 90) return 'Ancião';
     if (level >= 70) return 'Lendário';
@@ -186,6 +193,7 @@ async function getProfile(userId) {
 module.exports = {
     addInteraction,
     EMBLEM_RULES,
+    getFeaturedEmblem,
     calculateRank,
     checkEmblems,
     getProfile,

@@ -117,8 +117,14 @@ function drawProfileCrest(ctx, crest, x, y, size, accent) {
         'M89 46 L93 50 L89 54 L85 50 Z',
     ], '#ead094');
 
-    ctx.translate(23, 22);
-    ctx.scale(0.84, 0.84);
+    if (artwork === ARTWORK['🎲']) {
+        ctx.translate(50, 50);
+        ctx.scale(1.08, 1.08);
+        ctx.translate(-32, -31.5);
+    } else {
+        ctx.translate(23, 22);
+        ctx.scale(0.84, 0.84);
+    }
     const gold = ctx.createLinearGradient(13, 8, 45, 58);
     gold.addColorStop(0, '#fff0c4');
     gold.addColorStop(0.47, '#e3bf6c');

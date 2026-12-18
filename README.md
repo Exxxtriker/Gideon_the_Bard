@@ -83,7 +83,7 @@ No botão **Fila**, abra o **Pergaminho das Baladas** e selecione uma faixa para
 | `/pagar` | Transfere moedas do saldo global para outro jogador do servidor. |
 | `/mercador` | Abre as ofertas de relíquias, elixires de XP e tomos de Renome. |
 
-Os botões do perfil e o painel de personalização expiram após um minuto sem uso. Abra a personalização pelo botão **Personalizar** da ficha.
+Os botões do perfil e o painel de personalização expiram após um minuto sem uso. Abra a personalização pelo botão **Personalizar** da ficha. Em **Emblema em destaque**, escolha uma conquista de progressão ou da Dungeon. A escolha vale em todos os servidores. **Automático** volta a priorizar o maior emblema de progressão.
 
 O mercador renova seu estoque à **00:00 no horário de Brasília**. Cada oferta recebe de **1 a 6 unidades** naquele servidor e fica indisponível quando todas forem compradas.
 

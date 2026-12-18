@@ -32,7 +32,7 @@ const HELP_PAGES = [
         title: '🛡️ Perfil e economia',
         description: [
             '`/perfil` — Exibe sua ficha, nível, progresso de XP, moedas e Renome.',
-            'Use **Personalizar** no /perfil para alterar cor, título, lema e brasão. Os controles expiram após 1 minuto sem uso.',
+            'Use **Personalizar** no /perfil para alterar cor, título, lema, brasão e emblema em destaque. Expira após 1 minuto sem uso.',
             '`/daily` — Resgata a recompensa diária de moedas.',
             '`/pagar` — Transfere moedas para outro jogador.',
             '`/mercador` — Abre as ofertas de relíquias, elixires de XP e tomos de Renome.',

@@ -18,6 +18,7 @@ const profileSchema = new mongoose.Schema({
     emblems: { type: [String], default: [] },
     rewards: { type: [String], default: [] },
     customizations: {
+        featuredEmblem: { type: String, default: '' },
         color: {
             type: String,
             default: '#8B1E2D',

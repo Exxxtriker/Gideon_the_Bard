@@ -1437,6 +1437,7 @@ function playEnemyTurn(game) {
 
 module.exports = {
     ADVENTURE_ITEMS,
+    LOOT_EMBLEMS,
     BOSS_RELICS,
     CAMP_GOODS,
     CLASSES,

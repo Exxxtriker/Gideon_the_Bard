@@ -120,19 +120,19 @@ async function renderProfileCard(user, data) {
     const canvas = createCanvas(WIDTH, HEIGHT);
     const ctx = canvas.getContext('2d');
     const {
-        name, title, motto, level, progress, renown, money, accent, crest, emblem, milestone,
+        name, title, motto, level, progress, renown, money, accent, crest, emblem, milestone, achievements,
     } = data;
     drawBackground(ctx, accent);
     drawAvatar(ctx, avatar, name, accent);
 
     label(ctx, 'GIDEON  /  REGISTRO DOS AVENTUREIROS', 200, 90, { size: 21, color: GOLD, weight: 700 });
     label(ctx, name, 197, 147, {
-        size: 63, family: 'serif', weight: 700, width: 595,
+        size: 63, family: 'serif', weight: 700, width: 535,
     });
     label(ctx, title, 201, 184, {
-        size: 30, family: 'serif', weight: 500, color: GOLD, width: 562,
+        size: 30, family: 'serif', weight: 500, color: GOLD, width: 531,
     });
-    drawProfileCrest(ctx, crest, 810, 84, 98, accent);
+    drawProfileCrest(ctx, crest, 752, 57, 148, accent);
     label(ctx, `“${motto}”`, 64, 239, {
         size: 27, family: 'serif', italic: true, color: MUTED, width: 824,
     });
@@ -155,13 +155,24 @@ async function renderProfileCard(user, data) {
     diamond(ctx, 95, 445, 9, GOLD);
     label(ctx, 'EMBLEMA EM DESTAQUE', 120, 435, { size: 16, color: MUTED, weight: 700 });
     label(ctx, emblem, 120, 466, {
-        size: 34, family: 'serif', weight: 700, width: 716,
+        size: 34, family: 'serif', weight: 700, width: 558,
     });
+    line(ctx, 704, 419, 704, 469, '#d9b97743');
+    ctx.textAlign = 'center';
+    label(ctx, 'CONQUISTAS', 800, 435, { size: 16, color: MUTED, weight: 700 });
+    label(ctx, achievements, 800, 466, {
+        size: 34, family: 'serif', weight: 700, color: GOLD, width: 168,
+    });
+    ctx.textAlign = 'left';
     line(ctx, 480, 508, 480, 555, '#d9b97743');
     label(ctx, 'TESOURO', 65, 530, { size: 17, color: MUTED, weight: 700 });
-    label(ctx, `${money} moedas`, 65, 561, { size: 29, weight: 700, width: 384 });
+    label(ctx, `${money} moedas`, 65, 561, {
+        size: 32, family: 'serif', weight: 700, width: 384,
+    });
     label(ctx, 'RENOME', 516, 530, { size: 17, color: MUTED, weight: 700 });
-    label(ctx, `${renown} pontos`, 516, 561, { size: 29, weight: 700, width: 380 });
+    label(ctx, `${renown} pontos`, 516, 561, {
+        size: 32, family: 'serif', weight: 700, width: 380,
+    });
     return canvas.encode('png');
 }
 

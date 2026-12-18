@@ -11,7 +11,7 @@ const {
     TextInputStyle,
 } = require('discord.js');
 const Profile = require('../models/profile');
-const { getProfile } = require('../utils/profileManager');
+const { getProfile, getFeaturedEmblem } = require('../utils/profileManager');
 
 const PROFILE_IDLE_MS = 60_000;
 const DEFAULT_COLOR = '#8B1E2D';
@@ -98,6 +98,12 @@ function createMainMenu() {
                     emoji: '🛡️',
                 },
                 {
+                    label: 'Emblema em destaque',
+                    value: 'emblem',
+                    description: 'Exiba uma conquista na sua ficha ou use o modo automático',
+                    emoji: '🏅',
+                },
+                {
                     label: 'Epíteto',
                     value: 'title',
                     description: 'Escreva o título do aventureiro',
@@ -151,6 +157,11 @@ function renderMainMenu(profile, user, clientUser, notice = '') {
                 inline: true,
             },
             {
+                name: '🏅 Emblema em destaque',
+                value: getFeaturedEmblem(profile) || 'Nenhum emblema conquistado.',
+                inline: true,
+            },
+            {
                 name: '✒️ Lema das crônicas',
                 value: `“${motto}”`,
                 inline: false,
@@ -159,6 +170,47 @@ function renderMainMenu(profile, user, clientUser, notice = '') {
         .setFooter({ text: 'As alterações aparecem imediatamente no comando /perfil' });
 
     return { embeds: [embed], components: [createMainMenu()], attachments: [] };
+}
+
+function renderEmblemMenu(profile, page = 0) {
+    const owned = profile.emblems || [];
+    const selected = profile.customizations?.featuredEmblem;
+    const pages = Math.max(1, Math.ceil(owned.length / 24));
+    const current = Math.min(page, pages - 1);
+    const offset = current * 24;
+    const embed = new EmbedBuilder().setColor(profile.customizations.color)
+        .setTitle('🏅 Emblema em destaque')
+        .setDescription(owned.length
+            ? 'Escolha uma conquista para exibir na ficha. No modo automático, o maior emblema de progressão tem prioridade.'
+            : 'Você ainda não conquistou emblemas. Volte após sua primeira conquista.');
+    const components = [];
+    if (owned.length) {
+        const menu = new StringSelectMenuBuilder().setCustomId('profile_emblem')
+            .setPlaceholder('Escolha seu emblema em destaque')
+            .addOptions({
+                label: 'Automático', value: 'auto', emoji: '✨', default: !owned.includes(selected),
+            });
+        owned.slice(offset, offset + 24).forEach((emblem, index) => {
+            const icon = emblem.match(/^<a?:[a-z0-9_]+:\d+>/i)?.[0];
+            menu.addOptions({
+                label: cleanInput(emblem.slice(icon?.length || 0), 100) || 'Emblema',
+                value: String(offset + index),
+                emoji: icon || '🏅',
+                default: emblem === selected,
+            });
+        });
+        components.push(new ActionRowBuilder().addComponents(menu));
+    }
+    const back = createBackRow();
+    if (pages > 1) {
+        embed.setFooter({ text: `Página ${current + 1} de ${pages}` });
+        for (const [label, destination] of [['Anterior', current - 1], ['Próxima', current + 1]]) {
+            back.addComponents(new ButtonBuilder().setCustomId(`profile_emblems:${destination}`)
+                .setLabel(label).setStyle(ButtonStyle.Secondary)
+                .setDisabled(destination < 0 || destination >= pages));
+        }
+    }
+    return { embeds: [embed], components: [...components, back], attachments: [] };
 }
 
 function renderColorMenu(profile) {
@@ -251,7 +303,7 @@ async function saveProfileAppearance(profile, field) {
     );
 }
 
-async function openProfileCustomization(interaction) {
+async function openProfileCustomization(interaction, refreshCard) {
     const userId = interaction.user.id;
     let collector;
 
@@ -289,6 +341,11 @@ async function openProfileCustomization(interaction) {
             try {
                 if (componentInteraction.customId === 'profile_custom') {
                     const choice = componentInteraction.values[0];
+
+                    if (choice === 'emblem') {
+                        await updateMenu(componentInteraction, renderEmblemMenu(profile));
+                        return;
+                    }
 
                     if (choice === 'color') {
                         await updateMenu(componentInteraction, renderColorMenu(profile));
@@ -349,6 +406,41 @@ async function openProfileCustomization(interaction) {
                         componentInteraction,
                         renderMainMenu(profile, interaction.user, interaction.client.user),
                     );
+                    return;
+                }
+
+                if (componentInteraction.customId.startsWith('profile_emblems:')) {
+                    const page = Number(componentInteraction.customId.split(':')[1]);
+                    await updateMenu(componentInteraction, renderEmblemMenu(profile, Math.max(0, page)));
+                    return;
+                }
+
+                if (componentInteraction.customId === 'profile_emblem') {
+                    const [value] = componentInteraction.values;
+                    const automatic = value === 'auto';
+                    const emblem = automatic ? '' : profile.emblems[Number(value)];
+                    if (!automatic && !emblem) {
+                        await componentInteraction.deferUpdate();
+                        return;
+                    }
+                    await componentInteraction.deferUpdate();
+                    const saved = await Profile.findOneAndUpdate(
+                        automatic ? { userId } : { userId, emblems: emblem },
+                        { $set: { 'customizations.featuredEmblem': emblem } },
+                        { new: true, runValidators: true },
+                    );
+                    if (!saved) {
+                        await componentInteraction.followUp({ content: 'Emblema indisponível. Reabra o /perfil.', flags: MessageFlags.Ephemeral });
+                        return;
+                    }
+                    profile = saved;
+                    const notice = automatic ? '✨ Destaque automático ativado.' : '✅ Emblema em destaque atualizado.';
+                    const payload = renderMainMenu(profile, interaction.user, interaction.client.user, notice);
+                    if (collector.ended) payload.components = [];
+                    const update = componentInteraction.editReply(payload);
+                    pendingUpdates.add(update);
+                    await update.finally(() => pendingUpdates.delete(update));
+                    await refreshCard?.(saved);
                     return;
                 }
 
@@ -421,6 +513,7 @@ module.exports = {
     cleanInput,
     createTextModal,
     ensureCustomizations,
+    renderEmblemMenu,
     renderColorMenu,
     renderCrestMenu,
     renderMainMenu,
